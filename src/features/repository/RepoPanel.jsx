@@ -1,4 +1,5 @@
 import { getPullNumber } from '../../services/repository';
+import ExecutorFilter from './ExecutorFilter';
 import './repoPanel.css';
 
 const Commit = ({ commit }) => (
@@ -10,7 +11,7 @@ const Commit = ({ commit }) => (
 /** 브랜치와 폴더, 그리고 지금 무엇을 보고 있는지를 보여 준다. */
 const RepoPanel = ({
   repository, directory, directories, onDirectoryChange, comparison, showAll, onShowAllChange,
-  adding, onAddingChange, failedFiles, pathFilter, onClearPathFilter, onAction,
+  compareMode, onStartCompare, onEndCompare, executorOptions, executors, onExecutorsChange, failedFiles, pathFilter, onClearPathFilter, onAction,
 }) => {
   const { repo, branch, branches, commits, selection, loading, opening, select, changeBranch } = repository;
   const chosen = selection.map((oid) => commits.find((c) => c.oid === oid)).filter(Boolean);
@@ -42,6 +43,7 @@ const RepoPanel = ({
           </select>
         </label>
       )}
+      {repo && <ExecutorFilter options={executorOptions} selected={executors} onChange={onExecutorsChange} />}
       {target && (
         <div className="repo-view">
           {comparing ? (
@@ -59,7 +61,11 @@ const RepoPanel = ({
               )}
             </>
           ) : (
-            <><strong>보는 중</strong><Commit commit={target} /></>
+            <>
+              <strong>{compareMode ? '비교' : '보는 중'}</strong>
+              <Commit commit={target} />
+              {compareMode && <span className="repo-note">히스토리에서 커밋을 하나 더 고르세요.</span>}
+            </>
           )}
         </div>
       )}
@@ -75,12 +81,10 @@ const RepoPanel = ({
       )}
       {target && (
         <div className="repo-actions">
-          {comparing ? (
-            <>
-              <label><input type="checkbox" checked={showAll} onChange={(e) => onShowAllChange(e.target.checked)} />전체 보기</label>
-              <button className="app-btn app-btn-sm" onClick={() => { select(target.oid); onAction(); }}>비교 끝내기</button>
-            </>
-          ) : (
+          {comparing && (
+            <label><input type="checkbox" checked={showAll} onChange={(e) => onShowAllChange(e.target.checked)} />전체 보기</label>
+          )}
+          {!comparing && (
             <button
               className="app-btn app-btn-sm"
               onClick={() => { select(target.parent, true); onAction(); }}
@@ -90,14 +94,17 @@ const RepoPanel = ({
               직전 커밋과 비교
             </button>
           )}
-          <button
-            className={`app-btn app-btn-sm${adding ? ' app-btn-primary' : ''}`}
-            onClick={() => { onAddingChange(!adding); onAction(); }}
-            aria-pressed={adding}
-            title="타임라인에서 고르는 커밋을 비교 대상으로 더합니다. Shift+클릭과 같습니다."
-          >
-            {adding ? '타임라인에서 커밋 선택' : '비교 추가'}
-          </button>
+          {compareMode ? (
+            <button className="app-btn app-btn-sm" onClick={() => { onEndCompare(); onAction(); }}>비교 끝내기</button>
+          ) : (
+            <button
+              className="app-btn app-btn-sm"
+              onClick={() => { onStartCompare(); onAction(); }}
+              title="히스토리에서 고르는 커밋을 비교 대상으로 더합니다. Shift+클릭과 같습니다."
+            >
+              비교 추가
+            </button>
+          )}
         </div>
       )}
     </section>

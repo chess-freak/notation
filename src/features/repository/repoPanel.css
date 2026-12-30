@@ -1,4 +1,4 @@
-.repo-panel { flex: 0 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-top: 1px solid var(--panel-border); font-size: 0.78rem; }
+.repo-panel { flex: 0 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 10px 10px; font-size: 0.78rem; }
 .repo-panel label { display: flex; align-items: center; gap: 8px; color: var(--panel-muted); white-space: nowrap; }
 .repo-panel .app-select { flex: 1; min-width: 0; }
 .repo-view { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; background: var(--panel-bg-2); border-radius: var(--control-radius); }
@@ -12,3 +12,9 @@
 .repo-note.warning { color: var(--app-warning); }
 .repo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .repo-actions .app-btn { flex: 1; }
+.repo-field { display: flex; align-items: center; gap: 8px; color: var(--panel-muted); white-space: nowrap; }
+.repo-field .app-btn { flex: 1; }
+.repo-executors { display: flex; flex-direction: column; gap: 4px; }
+.repo-executor-list { max-height: 160px; overflow: auto; padding: 4px 8px; border: 1px solid var(--panel-border); border-radius: var(--control-radius); }
+.repo-executor-list label { gap: 8px; padding: 4px 0; overflow: hidden; }
+.repo-executor-list span { overflow: hidden; text-overflow: ellipsis; }

@@ -3,7 +3,7 @@ import { analyzeSnapshot, createPathFilter } from '@notation/core';
 import { cloneRepository, openLocalRepository } from '../../services/repository';
 import { GitHistoryAnalyzer } from '../../services/GitHistoryAnalyzer';
 import { readHistory, writeHistory } from '../../services/historyCache';
-import { pickSelection } from './pickSelection';
+import { nextSelection, pickSelection } from './pickSelection';
 
 const CACHED_SNAPSHOTS = 6;
 
@@ -17,6 +17,7 @@ export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => 
   const [history, setHistory] = useState({ raw: null, status: '' });
   const generation = useRef(0);
   const snapshots = useRef(new Map());
+  const lastPicked = useRef(null);
   // 콜백이 바뀌어도 다시 분석하지 않는다.
   const callbacks = useRef({});
   useEffect(() => { callbacks.current = { onSnapshot, onError }; });
@@ -146,17 +147,13 @@ export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => 
     return () => { stale = true; };
   }, [repo, analyzer, selection, pathFilter]);
 
-  /** `compare` 면 지금 보는 커밋에 비교 대상을 더한다. 오래된 쪽이 기준이다. */
+  /** `compare` 면 지금 보는 커밋에 비교 대상을 더하거나 뺀다. */
   const select = useCallback((oid, compare = false) => {
-    setSelection((prev) => {
-      if (!compare || prev.length === 0) return [oid];
-      // 비교 중에 더 고르면, 먼저 고른 쪽 대신 새 커밋을 쓴다.
-      const other = prev.at(-1) === oid ? prev[0] : prev.at(-1);
-      if (other === oid) return [oid];
-      const order = (id) => state.commits.findIndex((c) => c.oid === id);
-      return [oid, other].sort((a, b) => order(b) - order(a));
-    });
-  }, [state]);
+    const order = (id) => state.commits.findIndex((c) => c.oid === id);
+    const next = nextSelection(selection, oid, { compare, lastPicked: lastPicked.current, ageRank: order });
+    if (next.includes(oid)) lastPicked.current = oid;
+    setSelection(next);
+  }, [state, selection]);
 
   return {
     repo,

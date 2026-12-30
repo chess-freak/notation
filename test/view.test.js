@@ -4,7 +4,7 @@ import { analyzeSnapshot, CodeAnalyzer, createPathFilter } from '@notation/core'
 import { buildComparisonView, filterByDirectory, listDirectories } from '../src/features/view/buildView';
 import { COLLAPSE_AT, MAX_WIDTH, MIN_WIDTH, resizeSidebar } from '../src/features/sidebar/sidebarSize';
 import { nameFromFolder, nameFromUrl, nameFromZip } from '../src/services/projectName';
-import { pickSelection } from '../src/features/repository/pickSelection';
+import { nextSelection, pickSelection } from '../src/features/repository/pickSelection';
 import { readViewParams, writeViewParams } from '../src/services/viewParams';
 import { EDGE, getIndexAt, getLabelEvery, getStep, getX, LABEL_STEP } from '../src/features/timeline/timelineScale';
 
@@ -96,6 +96,26 @@ describe('공유 주소', () => {
 
   it('토큰이 든 URL 은 남기지 않는다', () => {
     expect(writeViewParams('https://x.test/', { ...view, repoUrl: 'https://user:pw@github.com/o/r' })).toBe('/');
+  });
+});
+
+describe('비교 선택', () => {
+  const ageRank = (oid) => ['d', 'c', 'b', 'a'].indexOf(oid);
+  const pick = (selection, oid, lastPicked) => nextSelection(selection, oid, { compare: true, lastPicked, ageRank });
+
+  it('두 개까지 고르고, 셋째는 먼저 고른 것을 대신한다', () => {
+    expect(pick(['c'], 'a', 'c')).toEqual(['a', 'c']);
+    expect(pick(['a', 'c'], 'd', 'a')).toEqual(['a', 'd']);
+    expect(pick(['a', 'c'], 'd', 'c')).toEqual(['c', 'd']);
+  });
+
+  it('고른 것을 다시 누르면 빼고, 마지막 하나는 남긴다', () => {
+    expect(pick(['a', 'c'], 'a', 'c')).toEqual(['c']);
+    expect(pick(['c'], 'c', 'c')).toEqual(['c']);
+  });
+
+  it('비교가 아니면 하나만 본다', () => {
+    expect(nextSelection(['a', 'c'], 'd', { compare: false, ageRank })).toEqual(['d']);
   });
 });
 

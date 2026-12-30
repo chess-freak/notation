@@ -16,6 +16,7 @@ import TimelinePanel from './features/timeline/TimelinePanel';
 import ClassList from './features/classlist/ClassList';
 import { buildComparisonView, filterByDirectory, listDirectories } from './features/view/buildView';
 import Sidebar from './features/sidebar/Sidebar';
+import NavSection from './features/sidebar/NavSection';
 import AnalysisModal from './components/AnalysisModal';
 import ExportModal from './components/ExportModal';
 import AppStyles from './components/AppStyles';
@@ -154,10 +155,25 @@ const App = () => {
     [allCommits, filters, directory],
   );
 
+  // 비교는 끝낼 때까지 이어진다. 그동안 고르는 커밋은 비교 대상이 된다.
+  const compareMode = adding || comparing;
   const selectCommit = (oid, addToCompare) => {
-    repository.select(oid, addToCompare || adding);
-    setAdding(false);
+    const compare = Boolean(addToCompare) || compareMode;
+    repository.select(oid, compare);
+    setAdding(compare);
   };
+
+  const endCompare = () => {
+    setAdding(false);
+    repository.select(selection.at(-1));
+  };
+
+  const updateFilters = (updates) => setFilters((prev) => ({
+    ...prev,
+    ...updates,
+    // 작성자를 바꾸면 표시 기간을 처음으로 되돌린다.
+    ...(updates.executors ? { startCommit: '', endCommit: '' } : {}),
+  }));
 
   const handleChangeDirectory = (next) => {
     setDirectory(next);
@@ -173,9 +189,10 @@ const App = () => {
   };
 
   const openRepository = async (source, options) => {
-    if (!await repository.open(source, options)) return;
+    if (!await repository.open(source, options)) return false;
     setShowAnalysisModal(false);
     renameSelection(null);
+    return true;
   };
 
   const handleOpenRemote = (url) => {
@@ -214,7 +231,10 @@ const App = () => {
     if (!analyzer || openedFromUrlRef.current) return;
     openedFromUrlRef.current = true;
     const { repoUrl, branch, commit, compare } = initialView;
-    if (isQueryableRepoUrl(repoUrl)) void openRepository(repoUrl, { branch, commit, compare });
+    // 열지 못하면 다른 입력을 고를 수 있게 시작 창을 띄운다.
+    if (isQueryableRepoUrl(repoUrl)) {
+      void openRepository(repoUrl, { branch, commit, compare }).then((opened) => opened || setShowAnalysisModal(true));
+    }
   });
 
   // 저장소를 열면 주소로 같은 화면을 다시 열 수 있게 한다.
@@ -294,7 +314,8 @@ const App = () => {
     : comparing
       ? `${shortId(selection[0])} → ${shortId(selection[1])}${view.comparison ? ` +${view.comparison.added.length} −${view.comparison.removed.length} ~${view.comparison.changed.length}` : ''}`
       : shortId(selection[0]) ?? '';
-  const emptyMessage = repository.loading ? '구조 분석 중...' : comparing ? '구조 변화 없음' : undefined;
+  // 시작 창이 없을 때도 진행 상황이 보이게 한다.
+  const emptyMessage = repository.opening ? repository.opening : repository.loading ? '구조 분석 중...' : comparing ? '구조 변화 없음' : undefined;
 
   return (
     <div style={{ padding: 0, margin: 0, width: '100%', minHeight: 0, height: '100dvh', maxHeight: '100dvh', overflow: 'hidden', backgroundColor: 'var(--app-bg)', color: 'var(--app-text)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
@@ -304,8 +325,6 @@ const App = () => {
         <Sidebar
           title={projectName}
           summary={summary}
-          searching={classQuery !== ''}
-          search={<input className="app-input" value={classQuery} onChange={(e) => setClassQuery(e.target.value)} placeholder={`클래스 검색 (${view.classes.length})`} aria-label="클래스 검색" />}
           theme={theme}
           onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
           onOpenExport={() => setShowExportModal(true)}
@@ -313,30 +332,41 @@ const App = () => {
         >
           {(closeDrawer) => (
             <>
-              {(repo || directories.length > 0 || repository.opening) && (
-                <RepoPanel
-                  repository={{ ...repository, select: selectCommit }}
-                  directory={directory}
-                  directories={directories}
-                  onDirectoryChange={handleChangeDirectory}
-                  comparison={view.comparison}
-                  showAll={showAll}
-                  onShowAllChange={setShowAll}
-                  adding={adding}
-                  onAddingChange={setAdding}
-                  failedFiles={view.failedFiles}
-                  pathFilter={pathFilter}
-                  onClearPathFilter={() => setPathFilter({ paths: [], exclude: [] })}
-                  onAction={closeDrawer}
+              <NavSection title="검색" defaultOpen>
+                <div className="nav-search">
+                  <input className="app-input" value={classQuery} onChange={(e) => setClassQuery(e.target.value)} placeholder={`클래스 검색 (${view.classes.length})`} aria-label="클래스 검색" />
+                </div>
+                <ClassList
+                  classes={view.classes}
+                  query={classQuery}
+                  marks={view.marks}
+                  selectedClassName={selectedClassName}
+                  onSelectClass={(name) => { handleSelectClass(name); closeDrawer(); }}
                 />
+              </NavSection>
+              {(repo || directories.length > 0 || repository.opening) && (
+                <NavSection title={repo ? 'Git 비교' : '폴더'} note={summary}>
+                  <RepoPanel
+                    repository={{ ...repository, select: selectCommit }}
+                    directory={directory}
+                    directories={directories}
+                    onDirectoryChange={handleChangeDirectory}
+                    comparison={view.comparison}
+                    showAll={showAll}
+                    onShowAllChange={setShowAll}
+                    compareMode={compareMode}
+                    onStartCompare={() => setAdding(true)}
+                    onEndCompare={endCompare}
+                    executorOptions={history.raw?.executors ?? []}
+                    executors={filters.executors}
+                    onExecutorsChange={(executors) => updateFilters({ executors })}
+                    failedFiles={view.failedFiles}
+                    pathFilter={pathFilter}
+                    onClearPathFilter={() => setPathFilter({ paths: [], exclude: [] })}
+                    onAction={closeDrawer}
+                  />
+                </NavSection>
               )}
-              <ClassList
-                classes={view.classes}
-                query={classQuery}
-                marks={view.marks}
-                selectedClassName={selectedClassName}
-                onSelectClass={(name) => { handleSelectClass(name); closeDrawer(); }}
-              />
             </>
           )}
         </Sidebar>
@@ -386,14 +416,8 @@ const App = () => {
             <TimelinePanel
               commits={timelineCommits}
               allCommits={allCommits}
-              executorOptions={history.raw?.executors ?? []}
               filters={filters}
-              onFiltersChange={(updates) => setFilters((prev) => ({
-                ...prev,
-                ...updates,
-                // 작성자를 바꾸면 표시 기간을 처음으로 되돌린다.
-                ...(updates.executors ? { startCommit: '', endCommit: '' } : {}),
-              }))}
+              onFiltersChange={updateFilters}
               showCommitIds={showCommitIds}
               onShowCommitIdsChange={setShowCommitIds}
               selection={selection}

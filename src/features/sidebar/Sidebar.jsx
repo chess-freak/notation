@@ -30,10 +30,11 @@ const Actions = ({ theme, onToggleTheme, onOpenExport, onOpenAnalysis }) => {
 /**
  * 앱의 모든 조작을 모은 곳. 넓은 화면에서는 왼쪽에서 접고 펴고, 좁은 화면에서는
  * 상단 막대를 누르면 위에서 내려온다. `children` 은 내용을 닫는 함수를 받는다.
- * `search` 는 접기 버튼과 같은 줄에 놓는다.
+ * `title` 은 연 프로젝트의 이름이다.
  */
-const Sidebar = ({ title, summary, search, searching, theme, onToggleTheme, onOpenExport, onOpenAnalysis, children }) => {
+const Sidebar = ({ title, summary, theme, onToggleTheme, onOpenExport, onOpenAnalysis, children }) => {
   const mobile = useMobile();
+  const name = title || '프로젝트 없음';
   const [{ expanded, width }, setSize] = useState(() => ({ expanded: window.innerWidth >= EXPAND_FROM, width: DEFAULT_WIDTH }));
   const [dragging, setDragging] = useState(false);
   /** 끄는 동안 너비를 바로 따라갈지. 접히거나 펼쳐지는 순간에는 애니메이션을 남긴다. */
@@ -42,7 +43,6 @@ const Sidebar = ({ title, summary, search, searching, theme, onToggleTheme, onOp
   const setExpanded = (next) => setSize((prev) => ({ ...prev, expanded: next }));
   const resizeTo = (dragged) => setSize((prev) => resizeSidebar(dragged, prev.width));
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const open = () => setDrawerOpen(true);
   const close = () => {
     setDrawerOpen(false);
     // 결과를 고른 뒤에 화상 키보드가 화면을 가리지 않게 한다.
@@ -67,17 +67,13 @@ const Sidebar = ({ title, summary, search, searching, theme, onToggleTheme, onOp
   if (mobile) {
     return (
       <>
-        {/* 검색창을 누르면 메뉴가 막대 아래로 열려 결과가 바로 보인다. */}
-        <div className="nav-card nav-topbar">
-          <button className="nav-heading" onClick={() => setDrawerOpen(true)} tabIndex={-1}>
-            <strong className="nav-title">{title || '메뉴'}</strong>
-            {summary && <span className="nav-summary">{summary}</span>}
-          </button>
-          <div className="nav-search" onFocus={open} onClick={open} onInput={open}>{search}</div>
-          <button className="app-btn app-icon-btn" onClick={() => setDrawerOpen((prev) => !prev)} aria-expanded={drawerOpen} aria-label={drawerOpen ? '메뉴 닫기' : '메뉴 열기'}>{drawerOpen ? '▴' : '▾'}</button>
-        </div>
+        <button className="nav-card nav-topbar" onClick={() => setDrawerOpen((prev) => !prev)} aria-expanded={drawerOpen} aria-label={drawerOpen ? '메뉴 닫기' : '메뉴 열기'}>
+          <strong className="nav-title">{name}</strong>
+          <span className="nav-summary">{summary}</span>
+          <span aria-hidden="true">{drawerOpen ? '▴' : '▾'}</span>
+        </button>
         <div className={`nav-backdrop${drawerOpen ? ' open' : ''}`} onClick={close} />
-        <nav className={`nav-card nav-drawer${drawerOpen ? ' open' : ''}${searching ? ' searching' : ''}`} inert={!drawerOpen}>
+        <nav className={`nav-card nav-drawer${drawerOpen ? ' open' : ''}`} inert={!drawerOpen}>
           {children(close)}
           <Actions {...actions} />
         </nav>
@@ -133,7 +129,7 @@ const Sidebar = ({ title, summary, search, searching, theme, onToggleTheme, onOp
       style={{ '--nav-width': `${width}px` }}
     >
       <header className="nav-head">
-        <div className="nav-search" inert={!expanded}>{search}</div>
+        <strong className="nav-title nav-name" title={name}>{name}</strong>
         <button className="app-btn app-icon-btn" onClick={() => setExpanded(!expanded)} title={toggleLabel} aria-label={toggleLabel} aria-expanded={expanded}>
           {expanded ? '«' : '»'}
         </button>
