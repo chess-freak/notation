@@ -9,12 +9,13 @@ import { useAnalyzerBootstrap } from './hooks/useAnalyzerBootstrap';
 import { GitHistoryAnalyzer } from './services/GitHistoryAnalyzer';
 import { readViewParams, writeViewParams } from './services/viewParams';
 import { isQueryableRepoUrl } from './services/repoUrl';
+import { nameFromZip } from './services/projectName';
 import { useRepository } from './features/repository/useRepository';
-import RepoBar from './features/repository/RepoBar';
+import RepoPanel from './features/repository/RepoPanel';
 import TimelineDock from './features/timeline/TimelineDock';
 import ClassList from './features/classlist/ClassList';
 import { buildComparisonView, filterByDirectory, listDirectories } from './features/view/buildView';
-import AppHeader from './components/AppHeader';
+import Sidebar from './features/sidebar/Sidebar';
 import AnalysisModal from './components/AnalysisModal';
 import ExportModal from './components/ExportModal';
 import AppStyles from './components/AppStyles';
@@ -84,7 +85,9 @@ const App = () => {
   const [showCommitIds, setShowCommitIds] = useState(initialView.showCommitIds);
   const [showAll, setShowAll] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [classQuery, setClassQuery] = useState('');
   const [staticFailed, setStaticFailed] = useState([]);
+  const [zipName, setZipName] = useState('');
 
   const repository = useRepository({
     analyzer,
@@ -96,6 +99,12 @@ const App = () => {
   });
   const { repo, loaded, selection, commits, history } = repository;
   const comparing = selection.length === 2;
+
+  // 직접 입력한 코드와 샘플은 이름이 없다.
+  const projectName = repo?.name ?? zipName;
+  useEffect(() => {
+    document.title = projectName || 'notation';
+  }, [projectName]);
 
   // 구조 보기와 비교 보기가 같은 화면을 쓴다.
   const view = useMemo(() => {
@@ -180,6 +189,13 @@ const App = () => {
     repository.close();
     resetRepositoryView();
     setStaticFailed([]);
+    setZipName('');
+  };
+
+  const handleZip = async (event) => {
+    leaveRepository();
+    const fileName = await handleZipUpload(event);
+    if (fileName) setZipName(nameFromZip(fileName));
   };
 
   const handleLoadSample = () => {
@@ -267,19 +283,56 @@ const App = () => {
   }, [theme]);
 
   const busy = isProcessing || Boolean(repository.opening);
+  const shortId = (oid) => oid?.slice(0, 7);
+  // 사이드바를 접어도 무엇을 보고 있는지 알 수 있게 한다.
+  const summary = !repo ? ''
+    : comparing
+      ? `${shortId(selection[0])} → ${shortId(selection[1])}${view.comparison ? ` +${view.comparison.added.length} −${view.comparison.removed.length} ~${view.comparison.changed.length}` : ''}`
+      : shortId(selection[0]) ?? '';
   const emptyMessage = repository.loading ? '구조 분석 중...' : comparing ? '구조 변화 없음' : undefined;
 
   return (
     <div style={{ padding: 0, margin: 0, width: '100%', minHeight: 0, height: '100dvh', maxHeight: '100dvh', overflow: 'hidden', backgroundColor: 'var(--app-bg)', color: 'var(--app-text)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
       <AppStyles />
 
-      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, maxHeight: '100%', overflow: 'hidden' }}>
-        <AppHeader
-          onOpenExport={() => setShowExportModal(true)}
-          onOpenAnalysis={() => setShowAnalysisModal(true)}
+      <div className="app-shell">
+        <Sidebar
+          title={projectName}
+          summary={summary}
+          searching={classQuery !== ''}
+          search={<input className="app-input" value={classQuery} onChange={(e) => setClassQuery(e.target.value)} placeholder={`클래스 검색 (${view.classes.length})`} aria-label="클래스 검색" />}
           theme={theme}
           onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-        />
+          onOpenExport={() => setShowExportModal(true)}
+          onOpenAnalysis={() => setShowAnalysisModal(true)}
+        >
+          {(closeDrawer) => (
+            <>
+              {(repo || directories.length > 0 || repository.opening) && (
+                <RepoPanel
+                  repository={{ ...repository, select: selectCommit }}
+                  directory={directory}
+                  directories={directories}
+                  onDirectoryChange={handleChangeDirectory}
+                  comparison={view.comparison}
+                  showAll={showAll}
+                  onShowAllChange={setShowAll}
+                  adding={adding}
+                  onAddingChange={setAdding}
+                  failedFiles={view.failedFiles}
+                  onAction={closeDrawer}
+                />
+              )}
+              <ClassList
+                classes={view.classes}
+                query={classQuery}
+                marks={view.marks}
+                selectedClassName={selectedClassName}
+                onSelectClass={(name) => { handleSelectClass(name); closeDrawer(); }}
+              />
+            </>
+          )}
+        </Sidebar>
 
         <AnalysisModal
           isOpen={showAnalysisModal}
@@ -296,34 +349,13 @@ const App = () => {
           setCode={setCode}
           onAnalyze={() => { leaveRepository(); void handleAnalyze(code, extension); }}
           onLoadSample={handleLoadSample}
-          onZipUpload={(event) => { leaveRepository(); void handleZipUpload(event); }}
+          onZipUpload={handleZip}
           onRemoteAnalyze={handleOpenRemote}
           onGitUpload={handleOpenFolder}
         />
 
-        {(repo || directories.length > 0 || repository.opening) && (
-          <RepoBar
-            repository={{ ...repository, select: selectCommit }}
-            directory={directory}
-            directories={directories}
-            onDirectoryChange={handleChangeDirectory}
-            comparison={view.comparison}
-            showAll={showAll}
-            onShowAllChange={setShowAll}
-            adding={adding}
-            onAddingChange={setAdding}
-            failedFiles={view.failedFiles}
-          />
-        )}
-
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <main className="app-main">
           <div style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
-            <ClassList
-              classes={view.classes}
-              marks={view.marks}
-              selectedClassName={selectedClassName}
-              onSelectClass={handleSelectClass}
-            />
             <AnalysisPanelWorkspace
               panels={panels}
               setPanels={setPanels}
@@ -365,6 +397,7 @@ const App = () => {
               initiallyLarge={initialView.largeTimeline}
             />
           )}
+        </main>
 
           <ExportModal
             isOpen={showExportModal}
@@ -372,7 +405,6 @@ const App = () => {
             onExportData={exportData}
             onExportPng={handlePngExport}
           />
-        </div>
       </div>
     </div>
   );

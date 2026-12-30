@@ -177,6 +177,28 @@ const AppStyles = () => (
       font-size: 0.8125rem;
       line-height: 1.55;
     }
+    .app-shell {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--panel-layout-bg);
+    }
+    .app-main {
+      flex: 1;
+      /* 패널 안의 z-index 가 사이드바 오버레이 위로 올라오지 않게 가둔다. */
+      isolation: isolate;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      /* 여백은 분리된 두 패널 사이와 같은 4px. 패널 레이아웃이 좌우와 아래의 4px 을 이미 둔다. */
+      padding-top: 4px;
+      overflow: hidden;
+    }
+    @media (max-width: 720px) {
+      .app-shell { flex-direction: column; }
+    }
     .analysis-panel-shell {
       height: 100%;
       min-height: 0;

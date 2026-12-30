@@ -4,6 +4,7 @@ import git from 'isomorphic-git';
 import http from 'isomorphic-git/http/web';
 import { isIgnoredPath, isSupportedPath, MAX_FILE_SIZE, type SourceFile } from '@notation/core';
 import { assertSafeRepoUrl } from './repoUrl';
+import { nameFromFolder, nameFromUrl } from './projectName';
 import { createLocalGitFs, createMemoryFs, type VirtualFileSystem } from './gitFs';
 
 if (typeof window !== 'undefined' && !window.Buffer) {
@@ -32,6 +33,8 @@ export interface Sources {
 export interface Repository {
   /** 원격 저장소의 URL. 로컬 폴더는 비어 있다. */
   url: string;
+  /** 화면 제목으로 쓰는 저장소 이름 */
+  name: string;
   fs: VirtualFileSystem;
   location: { dir: string; gitdir?: string };
   branches(): Promise<string[]>;
@@ -101,13 +104,15 @@ export const openLocalRepository = (picked: File[]): Repository => {
   const gitEntry = picked.find((file) => file.webkitRelativePath.includes('.git/'));
   if (!gitEntry) throw new Error('.git 폴더가 포함된 Git 저장소 폴더를 선택해주세요.');
 
-  const fs = createLocalGitFs(picked, gitEntry.webkitRelativePath.split('.git/')[0]);
+  const prefix = gitEntry.webkitRelativePath.split('.git/')[0];
+  const fs = createLocalGitFs(picked, prefix);
   // dir 은 작업 폴더이고, Git 데이터는 gitdir 에 있다.
   const location = { dir: '/', gitdir: '/.git' };
   const base = createRepository('', fs, location, {});
 
   return {
     ...base,
+    name: nameFromFolder(prefix),
     branches: () => git.listBranches({ fs, ...location }),
     resolve: (branch) => git.resolveRef({ fs, ...location, ref: branch === 'HEAD' ? branch : `refs/heads/${branch}` }),
   };
@@ -148,6 +153,7 @@ export const cloneRepository = async (
   const local = (name: string) => git.resolveRef({ fs, ...location, ref: name });
   return {
     ...createRepository(url, fs, location, cache),
+    name: nameFromUrl(url),
     branches: () => listRemoteBranches(url),
     async resolve(name) {
       if (name === 'HEAD') return local('HEAD');

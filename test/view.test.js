@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { analyzeSnapshot, CodeAnalyzer } from '@notation/core';
 import { buildComparisonView, filterByDirectory, listDirectories } from '../src/features/view/buildView';
+import { COLLAPSE_AT, MAX_WIDTH, MIN_WIDTH, resizeSidebar } from '../src/features/sidebar/sidebarSize';
+import { nameFromFolder, nameFromUrl, nameFromZip } from '../src/services/projectName';
 import { pickSelection } from '../src/features/repository/pickSelection';
 import { readViewParams, writeViewParams } from '../src/services/viewParams';
 import { getContentWidth, getIndexAt, getVisibleRange, getX, MIN_STEP } from '../src/features/timeline/timelineScale';
@@ -111,5 +113,26 @@ describe('타임라인 간격', () => {
     expect(getX(first, 1000, 500)).toBeLessThan(6000);
     expect(getX(last, 1000, 500)).toBeGreaterThan(6500);
     expect(getVisibleRange(0, 1, 500)).toEqual([0, 0]);
+  });
+});
+
+describe('사이드바 너비', () => {
+  it('정해진 범위 안에서 조절한다', () => {
+    expect(resizeSidebar(300, 264)).toEqual({ expanded: true, width: 300 });
+    expect(resizeSidebar(COLLAPSE_AT + 1, 264)).toEqual({ expanded: true, width: MIN_WIDTH });
+    expect(resizeSidebar(900, 264)).toEqual({ expanded: true, width: MAX_WIDTH });
+  });
+
+  it('더 좁히면 접고, 펼쳤던 너비를 남긴다', () => {
+    expect(resizeSidebar(COLLAPSE_AT - 1, 320)).toEqual({ expanded: false, width: 320 });
+  });
+});
+
+describe('projectName', () => {
+  it('URL, 폴더, ZIP 에서 프로젝트 이름을 뽑는다', () => {
+    expect(nameFromUrl('https://github.com/owner/repo.git/')).toBe('repo');
+    expect(nameFromFolder('parent/repo/')).toBe('repo');
+    expect(nameFromFolder('')).toBe('');
+    expect(nameFromZip('My.Project.ZIP')).toBe('My.Project');
   });
 });

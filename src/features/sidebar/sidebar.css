@@ -1,0 +1,51 @@
+.nav-card { box-sizing: border-box; background: var(--panel-bg); color: var(--panel-text); border: 0; border-radius: 14px; text-align: left; }
+.nav-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.1rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; }
+/* 검색창은 너비를 따라 줄고, 접었을 때는 버튼만 가운데에 남는다. */
+.nav-head { display: flex; align-items: center; padding: 8px 10px; }
+.nav-search { flex: 1; min-width: 0; overflow: hidden; transition: opacity 0.25s ease, visibility 0.25s; }
+.nav-search .app-input { width: calc(100% - 8px); min-width: 0; }
+.nav-head .app-icon-btn { flex: 0 0 auto; }
+
+/* 넓은 화면: 너비를 바꾸며 접는다. 안의 내용은 너비를 고정해 접는 동안 줄바꿈이 흔들리지 않는다. */
+.nav-side { display: flex; flex-direction: column; flex: 0 0 auto; width: var(--nav-width); margin: 4px 0 4px 4px; overflow: hidden; transition: width 0.25s ease; }
+.nav-side.collapsed { width: 58px; }
+/* 끄는 동안에는 포인터를 바로 따라간다. */
+.nav-side.instant { transition: none; }
+/* 패널 사이의 조절 핸들과 같은 모양: 12px 터치 영역 가운데의 4px 선이 서서히 나타난다. */
+.nav-gap { position: relative; flex: 0 0 0; }
+.nav-resize { position: absolute; top: 9px; bottom: 4px; left: -4px; width: 12px; z-index: 10; display: flex; justify-content: center; cursor: col-resize; touch-action: none; outline: none; }
+.nav-resize::after { content: ''; width: 4px; border-radius: 10px; background: var(--app-primary); opacity: 0; transition: opacity 0.3s ease; }
+.nav-resize:hover::after, .nav-resize:focus-visible::after, .nav-resize.dragging::after { opacity: 1; }
+.nav-middle { position: relative; flex: 1; min-height: 0; }
+.nav-body { position: absolute; top: 0; bottom: 0; left: 0; width: var(--nav-width); display: flex; flex-direction: column; transition: opacity 0.25s ease, visibility 0.25s; }
+.nav-side.collapsed .nav-body, .nav-side.collapsed .nav-search { opacity: 0; visibility: hidden; }
+.nav-rail-summary { position: absolute; top: 4px; left: 0; width: 58px; max-height: 100%; display: flex; justify-content: center; writing-mode: vertical-rl; overflow: hidden; white-space: nowrap; font-size: 0.75rem; color: var(--panel-muted); opacity: 0; transition: opacity 0.25s ease; pointer-events: none; }
+.nav-side.collapsed .nav-rail-summary { opacity: 1; }
+
+/* 아래쪽 버튼은 사이드바의 너비를 따라 늘어난다. */
+.nav-foot { display: flex; flex: 0 0 auto; flex-direction: column; gap: 6px; padding: 8px; border-top: 1px solid var(--panel-border); }
+.nav-item { display: flex; align-items: center; width: 100%; height: 42px; flex: 0 0 auto; padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: transparent; color: inherit; font-size: 0.875rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color 0.2s; }
+.nav-item:hover { background: var(--panel-bg-2); }
+.nav-item.primary { background: var(--app-primary); color: var(--app-on-accent); }
+.nav-item.primary:hover { background: color-mix(in srgb, var(--app-primary) 88%, black); }
+.nav-icon { flex: 0 0 42px; text-align: center; font-size: 1.05rem; font-weight: 700; }
+.nav-label { padding-right: 12px; transition: opacity 0.25s ease; }
+.nav-side.collapsed .nav-label { opacity: 0; }
+
+/* 좁은 화면: 상단 막대를 누르면 위에서 내려와 덮는다. */
+.nav-topbar { position: relative; z-index: 92; display: flex; flex: 0 0 54px; align-items: center; gap: 8px; margin: 4px 4px 0; padding: 0 8px 0 14px; }
+.nav-heading { display: flex; flex: 0 1 auto; flex-direction: column; max-width: 36%; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.nav-topbar .app-icon-btn { flex: 0 0 auto; }
+/* 16px 보다 작으면 iOS 가 입력할 때 화면을 확대한다. */
+.nav-topbar .app-input { width: 100%; font-size: 16px; }
+/* 검색하는 동안에는 결과가 잘 보이게 목록만 남긴다. */
+.nav-drawer.searching .repo-panel, .nav-drawer.searching .nav-foot { display: none; }
+.nav-summary { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.78rem; color: var(--panel-muted); }
+.nav-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, 0.45); opacity: 0; visibility: hidden; transition: opacity 0.22s ease, visibility 0.22s; }
+.nav-backdrop.open { opacity: 1; visibility: visible; }
+.nav-drawer { position: fixed; top: 62px; left: 4px; right: 4px; z-index: 91; display: flex; flex-direction: column; height: min(calc(100dvh - 66px), 640px); overflow: hidden; transform: translateY(calc(-100% - 70px)); visibility: hidden; transition: transform 0.24s ease, visibility 0.24s; }
+.nav-drawer.open { transform: translateY(0); visibility: visible; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-side, .nav-search, .nav-body, .nav-rail-summary, .nav-label, .nav-backdrop, .nav-drawer, .nav-resize::after { transition: none; }
+}

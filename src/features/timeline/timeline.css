@@ -1,6 +1,8 @@
-.timeline-dock { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; background: var(--panel-bg); color: var(--panel-text); border-top: 1px solid var(--panel-border); text-align: left; }
-.timeline-resize { position: absolute; top: -4px; left: 0; right: 0; height: 8px; cursor: row-resize; touch-action: none; z-index: 5; }
-.timeline-resize:hover { background: color-mix(in srgb, var(--app-primary) 40%, transparent); }
+.timeline-dock { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; margin: 0 4px 4px; background: var(--panel-bg); color: var(--panel-text); border-radius: 14px; text-align: left; }
+/* 패널 사이의 조절 핸들과 같은 모양이며, 위 패널과의 틈에 놓는다. */
+.timeline-resize { position: absolute; top: -8px; left: 5px; right: 5px; height: 12px; display: flex; align-items: center; cursor: row-resize; touch-action: none; z-index: 5; }
+.timeline-resize::after { content: ''; flex: 1; height: 4px; border-radius: 10px; background: var(--app-primary); opacity: 0; transition: opacity 0.3s ease; }
+.timeline-resize:hover::after, .timeline-resize:active::after { opacity: 1; }
 .timeline-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; }
 .timeline-header .app-select { width: auto; max-width: 190px; }
 .timeline-label { display: inline-flex; align-items: center; gap: 5px; color: var(--panel-muted); font-size: 0.75rem; }

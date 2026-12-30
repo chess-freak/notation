@@ -133,7 +133,7 @@ const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdat
       {/* Buttons for navigation and editing */}
       {!classInfo || !data ? (
         <div className="analysis-panel-scroll" style={{ color: 'var(--panel-muted)', fontSize: '0.9rem' }}>
-          왼쪽 목록이나 다이어그램에서 클래스를 선택하세요.
+          클래스 목록이나 다이어그램에서 클래스를 선택하세요.
         </div>
       ) : (
         <div className="analysis-panel-scroll">

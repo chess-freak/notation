@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { GenericPanelLayout } from '@underhand-lab/panel-layout';
 import '@underhand-lab/panel-layout/style.css';
 import DiagramDisplay from './diagram/DiagramDisplay';
+import { useMobile } from '../../hooks/useMobile';
 import DiagramEditorPanel from './diagram/DiagramEditorPanel';
 import ClassDetailView from './details/ClassDetailView';
 import Modal from '../../components/Modal';
@@ -14,19 +15,18 @@ const PANEL_TYPES = {
   diagramEditor: { title: '다이어그램 편집' },
 };
 
-// 다이어그램은 왼쪽, 상세와 소스는 오른쪽 탭. 좁은 화면에서는 위아래로 둔다.
+// 넓은 화면에서는 다이어그램은 왼쪽, 상세와 소스는 오른쪽 탭. 모바일에서는 하나의 탭 묶음으로 둔다.
 const column = (id, width, tabs) => ({ id, width, height: 100, tabs });
-const initialLayout = window.innerWidth >= 900
-  ? {
-    groups: [[column('main', 62, ['diagram-1'])], [column('side', 38, ['details-1', 'source-1'])]],
-    activeTabMap: { main: 'diagram-1', side: 'details-1' },
-    panelTypes: {},
-  }
-  : {
-    groups: [[{ ...column('main', 100, ['diagram-1']), height: 55 }, { ...column('side', 100, ['details-1', 'source-1']), height: 45 }]],
-    activeTabMap: { main: 'diagram-1', side: 'details-1' },
-    panelTypes: {},
-  };
+const WIDE_LAYOUT = {
+  groups: [[column('main', 62, ['diagram-1'])], [column('side', 38, ['details-1', 'source-1'])]],
+  activeTabMap: { main: 'diagram-1', side: 'details-1' },
+  panelTypes: {},
+};
+const MOBILE_LAYOUT = {
+  groups: [[column('main', 100, ['diagram-1', 'details-1', 'source-1'])]],
+  activeTabMap: { main: 'diagram-1' },
+  panelTypes: {},
+};
 
 const createPanel = (type) => ({
   id: `${type}-${Math.random().toString(36).slice(2, 9)}`,
@@ -89,7 +89,7 @@ const SourcePanel = ({ selectedClass }) => {
   if (!selectedClass) {
     return (
       <div className="analysis-panel-shell">
-        <div style={{ color: 'var(--panel-muted)', fontSize: '0.9rem' }}>왼쪽 목록이나 다이어그램에서 클래스를 선택하세요.</div>
+        <div style={{ color: 'var(--panel-muted)', fontSize: '0.9rem' }}>클래스 목록이나 다이어그램에서 클래스를 선택하세요.</div>
       </div>
     );
   }
@@ -141,6 +141,7 @@ const ChangeList = ({ mark, changes }) => (
 const AnalysisPanelWorkspace = (props) => {
   const { panels, setPanels, currentClasses, diagramClasses, marks, changes, emptyMessage, readOnly, selectedClassName, handleSelectClass, handleGoBack, navigationHistory, handleUpdateClass, extension, layoutDir, setLayoutDir, onOpenExport } = props;
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const mobile = useMobile();
   const [previewScript, setPreviewScript] = useState('');
   const [diagramDraft, setDiagramDraft] = useState('');
   const layoutRef = useRef(null);
@@ -186,7 +187,7 @@ const AnalysisPanelWorkspace = (props) => {
 
   return <>
       <div style={{ width: '100%', height: '100%', maxHeight: '100%', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
-        <GenericPanelLayout ref={layoutRef} items={panels} layout={initialLayout} style={panelLayoutStyle} controlLabels={{ close: '닫기', add: '패널 추가' }} renderTabLabel={renderPanelTabLabel} renderItem={(item) => renderPanel(item)} onAddItem={async () => { setAddModalOpen(true); return undefined; }} onRemoveItem={(item) => setPanels((prev) => prev.filter((panel) => panel.id !== item.id))} labels={{ toVertical: '세로', toHorizontal: '가로' }} maxColumns={4} maxRows={3} />
+        <GenericPanelLayout key={mobile ? 'mobile' : 'wide'} ref={layoutRef} items={panels} layout={mobile ? MOBILE_LAYOUT : WIDE_LAYOUT} style={panelLayoutStyle} controlLabels={{ close: '닫기', add: '패널 추가' }} renderTabLabel={renderPanelTabLabel} renderItem={(item) => renderPanel(item)} onAddItem={async () => { setAddModalOpen(true); return undefined; }} onRemoveItem={(item) => setPanels((prev) => prev.filter((panel) => panel.id !== item.id))} labels={{ toVertical: '세로', toHorizontal: '가로' }} maxColumns={mobile ? 1 : 4} maxRows={mobile ? 1 : 3} />
       </div>
     {addModalOpen && (
       <Modal

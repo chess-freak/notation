@@ -1,0 +1,14 @@
+.repo-panel { flex: 0 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-top: 1px solid var(--panel-border); font-size: 0.78rem; }
+.repo-panel label { display: flex; align-items: center; gap: 8px; color: var(--panel-muted); white-space: nowrap; }
+.repo-panel .app-select { flex: 1; min-width: 0; }
+.repo-view { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; background: var(--panel-bg-2); border-radius: 10px; }
+.repo-commit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.repo-panel code { font-size: 0.72rem; padding: 0 4px; }
+.repo-counts { display: inline-flex; gap: 8px; }
+.repo-counts .added { color: var(--app-success); }
+.repo-counts .removed { color: var(--app-danger); }
+.repo-counts .changed { color: var(--app-warning); }
+.repo-note { color: var(--panel-muted); }
+.repo-note.warning { color: var(--app-warning); }
+.repo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.repo-actions .app-btn { flex: 1; }

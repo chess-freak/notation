@@ -1,4 +1,4 @@
-import './repoBar.css';
+import './repoPanel.css';
 
 const Commit = ({ commit }) => (
   <span className="repo-commit" title={`${commit.message}\n${commit.executor} · ${commit.date}`}>
@@ -6,10 +6,10 @@ const Commit = ({ commit }) => (
   </span>
 );
 
-/** 브랜치와 폴더, 그리고 지금 무엇을 보고 있는지를 항상 보여 준다. */
-const RepoBar = ({
+/** 브랜치와 폴더, 그리고 지금 무엇을 보고 있는지를 보여 준다. */
+const RepoPanel = ({
   repository, directory, directories, onDirectoryChange, comparison, showAll, onShowAllChange,
-  adding, onAddingChange, failedFiles,
+  adding, onAddingChange, failedFiles, onAction,
 }) => {
   const { repo, branch, branches, commits, selection, loading, opening, select, changeBranch } = repository;
   const chosen = selection.map((oid) => commits.find((c) => c.oid === oid)).filter(Boolean);
@@ -17,7 +17,7 @@ const RepoBar = ({
   const target = chosen.at(-1);
 
   return (
-    <div className="repo-bar">
+    <section className="repo-panel">
       {repo && (
         <label>
           브랜치
@@ -40,7 +40,10 @@ const RepoBar = ({
         <div className="repo-view">
           {comparing ? (
             <>
-              <strong>비교</strong> <Commit commit={chosen[0]} /> → <Commit commit={target} />
+              <strong>비교</strong>
+              <Commit commit={chosen[0]} />
+              <span aria-hidden="true">↓</span>
+              <Commit commit={target} />
               {comparison && (
                 <span className="repo-counts">
                   <b className="added">+{comparison.added.length}</b>
@@ -50,7 +53,7 @@ const RepoBar = ({
               )}
             </>
           ) : (
-            <><strong>보는 중</strong> <Commit commit={target} /></>
+            <><strong>보는 중</strong><Commit commit={target} /></>
           )}
         </div>
       )}
@@ -64,12 +67,12 @@ const RepoBar = ({
           {comparing ? (
             <>
               <label><input type="checkbox" checked={showAll} onChange={(e) => onShowAllChange(e.target.checked)} />전체 보기</label>
-              <button className="app-btn app-btn-sm" onClick={() => select(target.oid)}>비교 끝내기</button>
+              <button className="app-btn app-btn-sm" onClick={() => { select(target.oid); onAction(); }}>비교 끝내기</button>
             </>
           ) : (
             <button
               className="app-btn app-btn-sm"
-              onClick={() => select(target.parent, true)}
+              onClick={() => { select(target.parent, true); onAction(); }}
               disabled={!target.parent}
               title={target.parent ? '첫 번째 부모와 비교합니다.' : '이전 커밋이 없습니다.'}
             >
@@ -78,7 +81,7 @@ const RepoBar = ({
           )}
           <button
             className={`app-btn app-btn-sm${adding ? ' app-btn-primary' : ''}`}
-            onClick={() => onAddingChange(!adding)}
+            onClick={() => { onAddingChange(!adding); onAction(); }}
             aria-pressed={adding}
             title="타임라인에서 고르는 커밋을 비교 대상으로 더합니다. Shift+클릭과 같습니다."
           >
@@ -86,8 +89,8 @@ const RepoBar = ({
           </button>
         </div>
       )}
-    </div>
+    </section>
   );
 };
 
-export default RepoBar;
+export default RepoPanel;

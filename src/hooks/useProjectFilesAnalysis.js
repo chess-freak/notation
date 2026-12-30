@@ -19,6 +19,7 @@ export const useProjectFilesAnalysis = ({ analyzer, setShowAnalysisModal, setCur
       const files = [...projectMap].map(([path, { content }]) => ({ path, content }));
       setCurrentClasses(await analyzeProject(analyzer, files));
       setShowAnalysisModal(false);
+      return file.name;
     } catch (err) {
       alert(`Zip 분석 실패: ${err.message}`);
     } finally {
