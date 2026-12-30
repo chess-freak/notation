@@ -1,5 +1,7 @@
 # notation 프로젝트 분석 및 개선 제안
 
+> 과거 시점의 분석 기록입니다. 본문의 설명과 줄 번호는 현재 코드와 다를 수 있습니다.
+
 작성 기준: 현재 코드베이스를 기준으로 정적 분석한 결과입니다. 실행 테스트는 별도로 수행하지 않았습니다.
 
 ## 1. 프로젝트 개요
@@ -13,28 +15,28 @@ notation은 소스 코드를 분석해 클래스 관계를 시각화하는 웹 �
 
 핵심 파일은 다음과 같습니다.
 
-- [`src/App.jsx`](src/App.jsx)
-- [`src/CodeAnalyzer.ts`](src/CodeAnalyzer.ts)
-- [`src/services/ProjectExtractor.ts`](src/services/ProjectExtractor.ts)
-- [`src/Exporter.js`](src/Exporter.js)
-- [`src/_future/configs.ts`](src/_future/configs.ts)
+- [`src/App.jsx`](../src/App.jsx)
+- [`packages/core/src/CodeAnalyzer.ts`](../packages/core/src/CodeAnalyzer.ts)
+- [`src/services/ProjectExtractor.ts`](../src/services/ProjectExtractor.ts)
+- [`packages/core/src/exporter.js`](../packages/core/src/exporter.js)
+- `src/_future/configs.ts`
 
 ## 2. 잘 되어 있는 점
 
 ### 2.1 분석 경로가 명확하다
 
 입력 방식별로 추출 로직이 분리되어 있고, 최종적으로 `runAnalysisPipeline`으로 모이는 구조라서 기능 확장이 비교적 쉽습니다.  
-관련 위치: [`src/App.jsx:111`](src/App.jsx#L111), [`src/services/ProjectExtractor.ts:57`](src/services/ProjectExtractor.ts#L57)
+관련 위치: [`src/App.jsx:111`](../src/App.jsx), [`src/services/ProjectExtractor.ts:57`](../src/services/ProjectExtractor.ts)
 
 ### 2.2 언어 확장 기반 설계가 되어 있다
 
 `LANGUAGE_CONFIG`로 언어별 노드 타입을 분리해서, 새 언어를 추가할 때 전체 코드를 크게 흔들지 않게 되어 있습니다.  
-관련 위치: [`src/_future/configs.ts:11`](src/_future/configs.ts#L11)
+관련 위치: `src/_future/configs.ts:11`
 
 ### 2.3 내보내기 포맷이 다양하다
 
 Mermaid, PlantUML, DOT를 모두 지원해서 결과물 활용도가 높습니다.  
-관련 위치: [`src/Exporter.js`](src/Exporter.js)
+관련 위치: [`packages/core/src/exporter.js`](../packages/core/src/exporter.js)
 
 ### 2.4 UI가 기능별로 분리되어 있다
 
@@ -46,7 +48,7 @@ Mermaid, PlantUML, DOT를 모두 지원해서 결과물 활용도가 높습니�
 
 `CodeAnalyzer` 안에 파서 초기화, 클래스 메타데이터 수집, 멤버 추출, 관계 추출, 가시성 추론이 모두 들어 있습니다.  
 이 구조는 현재는 동작하지만, 언어별 예외나 규칙이 늘어날수록 수정 범위가 커지고 회귀 가능성이 높아집니다.  
-관련 위치: [`src/CodeAnalyzer.ts:72`](src/CodeAnalyzer.ts#L72), [`src/CodeAnalyzer.ts:160`](src/CodeAnalyzer.ts#L160)
+관련 위치: [`packages/core/src/CodeAnalyzer.ts`](../packages/core/src/CodeAnalyzer.ts), [`packages/core/src/CodeAnalyzer.ts`](../packages/core/src/CodeAnalyzer.ts)
 
 권장 개선:
 
@@ -58,7 +60,7 @@ Mermaid, PlantUML, DOT를 모두 지원해서 결과물 활용도가 높습니�
 
 코드에 TypeScript 파일이 섞여 있지만, 앱의 주요 상태와 컴포넌트는 여전히 느슨한 `any`와 암묵적 타입에 의존합니다.  
 예를 들어 `CodeAnalyzer`와 `ProjectExtractor` 내부에는 `any`가 많고, 일부 객체는 구조가 강제되지 않습니다.  
-관련 위치: [`src/CodeAnalyzer.ts:82`](src/CodeAnalyzer.ts#L82), [`src/services/ProjectExtractor.ts:90`](src/services/ProjectExtractor.ts#L90)
+관련 위치: [`packages/core/src/CodeAnalyzer.ts`](../packages/core/src/CodeAnalyzer.ts), [`src/services/ProjectExtractor.ts:90`](../src/services/ProjectExtractor.ts)
 
 권장 개선:
 
@@ -75,7 +77,7 @@ Mermaid, PlantUML, DOT를 모두 지원해서 결과물 활용도가 높습니�
 - 익명 클래스/클로저
 - 대규모 코드에서 동일 이름 클래스 충돌
 
-관련 위치: [`src/CodeAnalyzer.ts:171`](src/CodeAnalyzer.ts#L171), [`src/App.jsx:128`](src/App.jsx#L128)
+관련 위치: [`packages/core/src/CodeAnalyzer.ts`](../packages/core/src/CodeAnalyzer.ts), [`src/App.jsx:128`](../src/App.jsx)
 
 권장 개선:
 
@@ -87,7 +89,7 @@ Mermaid, PlantUML, DOT를 모두 지원해서 결과물 활용도가 높습니�
 
 원격 Git 분석은 `corsProxy`에 의존하고, 로컬 폴더 분석은 브라우저의 `webkitdirectory`와 `.git` 접근 여부에 영향을 받습니다.  
 즉, 사용자의 브라우저/네트워크 환경에 따라 성공률이 달라질 수 있습니다.  
-관련 위치: [`src/services/ProjectExtractor.ts:119`](src/services/ProjectExtractor.ts#L119), [`src/services/ProjectExtractor.ts:153`](src/services/ProjectExtractor.ts#L153)
+관련 위치: [`src/services/ProjectExtractor.ts:119`](../src/services/ProjectExtractor.ts), [`src/services/ProjectExtractor.ts:153`](../src/services/ProjectExtractor.ts)
 
 권장 개선:
 
@@ -99,7 +101,7 @@ Mermaid, PlantUML, DOT를 모두 지원해서 결과물 활용도가 높습니�
 
 `App.jsx`가 모달 상태, 분석 상태, 내보내기, 선택된 클래스, 히스토리, 레이아웃, 샘플 로드까지 모두 가지고 있습니다.  
 이 정도 상태는 앞으로 기능이 조금만 더 늘어도 유지보수가 어려워집니다.  
-관련 위치: [`src/App.jsx:18`](src/App.jsx#L18), [`src/App.jsx:292`](src/App.jsx#L292)
+관련 위치: [`src/App.jsx:18`](../src/App.jsx), [`src/App.jsx:292`](../src/App.jsx)
 
 권장 개선:
 
@@ -110,7 +112,7 @@ Mermaid, PlantUML, DOT를 모두 지원해서 결과물 활용도가 높습니�
 ### 3.6 에러 처리와 사용자 안내가 단순하다
 
 현재는 실패 시 `alert()` 중심으로 알려주고 있어, 어떤 파일에서 왜 실패했는지 추적하기 어렵습니다.  
-관련 위치: [`src/App.jsx:96`](src/App.jsx#L96), [`src/App.jsx:179`](src/App.jsx#L179)
+관련 위치: [`src/App.jsx:96`](../src/App.jsx), [`src/App.jsx:179`](../src/App.jsx)
 
 권장 개선:
 
@@ -121,7 +123,7 @@ Mermaid, PlantUML, DOT를 모두 지원해서 결과물 활용도가 높습니�
 ### 3.7 스타일이 컴포넌트 안에 분산되어 있다
 
 인라인 스타일과 `<style>` 블록이 여러 컴포넌트에 흩어져 있습니다. 현재 규모에서는 괜찮지만, 테마 변경과 공통 UI 정리에 비용이 커질 수 있습니다.  
-관련 위치: [`src/App.jsx:293`](src/App.jsx#L293), [`src/components/DiagramDisplay.jsx:15`](src/components/DiagramDisplay.jsx#L15)
+관련 위치: [`src/App.jsx:293`](../src/App.jsx), `src/components/DiagramDisplay.jsx:15`
 
 권장 개선:
 
