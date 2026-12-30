@@ -6,29 +6,9 @@ permissions:
   contents: read
   pull-requests: write
 
-# 동시에 실행되면 댓글이 두 개 생기거나 이전 결과가 덮어쓸 수 있다.
-concurrency:
-  group: notation-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
+  # 이 저장소에서는 PR 에 담긴 워크플로와 Action 을 그대로 써서 시험한다.
   structure:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: 'npm'
-
-      # 이 저장소에서는 PR 에 담긴 Action 을 직접 빌드해 시험한다.
-      - run: npm ci
-      - run: npm run build:action
-
-      - uses: ./
-        with:
-          exclude: test/fixtures/**
+    uses: ./.github/workflows/structure.yml
+    with:
+      exclude: test/fixtures/**

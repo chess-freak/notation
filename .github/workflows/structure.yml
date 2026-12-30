@@ -1,0 +1,65 @@
+# 다른 저장소에서 `uses:` 로 부르는 재사용 워크플로. 빌드 결과물을 저장소에 담지 않고 받아서 빌드한다.
+name: notation structure
+
+on:
+  workflow_call:
+    inputs:
+      paths:
+        description: 분석할 경로의 glob 패턴. 줄바꿈이나 쉼표로 여러 개를 적습니다. (기본값은 전체)
+        type: string
+        default: ''
+      exclude:
+        description: 제외할 경로의 glob 패턴
+        type: string
+        default: ''
+      max-classes:
+        description: 다이어그램에 그릴 최대 클래스 수
+        type: number
+        default: 30
+      comment:
+        description: "PR 댓글 작성 여부. 댓글에는 `pull-requests: write` 권한이 필요합니다."
+        type: boolean
+        default: true
+      viewer-url:
+        description: 댓글의 "자세히 보기"가 여는 notation 웹 주소. 비우면 Job Summary 로 연결합니다.
+        type: string
+        default: 'https://chess-freak.github.io/notation/'
+
+# 권한은 적지 않고 부르는 쪽이 준 것을 그대로 쓴다. 댓글을 끈 저장소에 쓰기 권한을 요구하지 않기 위해서다.
+jobs:
+  structure:
+    runs-on: ubuntu-latest
+    # 동시에 실행되면 댓글이 두 개 생기거나 이전 결과가 덮어쓸 수 있다.
+    concurrency:
+      group: notation-structure-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # 갈라진 지점을 찾으려면 전체 기록이 필요하다.
+          persist-credentials: false
+
+      # 부른 `@ref` 와 같은 커밋의 notation 을 받는다.
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .notation
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: .notation/package-lock.json
+
+      - run: npm ci && npm run build:action
+        working-directory: .notation
+
+      - uses: ./.notation
+        with:
+          paths: ${{ inputs.paths }}
+          exclude: ${{ inputs.exclude }}
+          max-classes: ${{ inputs.max-classes }}
+          comment: ${{ inputs.comment }}
+          viewer-url: ${{ inputs.viewer-url }}
