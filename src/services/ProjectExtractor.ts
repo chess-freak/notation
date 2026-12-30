@@ -129,8 +129,14 @@ export class ProjectExtractor {
     const folders = new Set(['/repo', '/repo/.git']);
     const fs = createBrowserFs(memFs, folders);
 
+    // 복제와 순회가 팩 파일 해석 결과를 함께 쓴다.
+    const cache = {};
     await git.clone({ 
       fs, 
+      cache,
+      // 소스는 Git 객체에서 바로 읽으므로 작업 파일을 풀지 않는다.
+      noCheckout: true,
+      noTags: true,
       http, 
       dir: '/repo', 
       url, 
@@ -146,7 +152,7 @@ export class ProjectExtractor {
     const metadata = new Map<string, string>();
 
     await git.walk({
-      fs, dir: '/repo',
+      fs, dir: '/repo', cache,
       trees: [git.TREE({ ref: 'HEAD' })],
       map: async (filepath, [entry]) => {
         if (entry === null || (await entry.type()) === 'tree' || !this.isSupported(filepath)) return;
@@ -178,7 +184,7 @@ export class ProjectExtractor {
     let count = 0;
 
     await git.walk({
-      fs, ...location,
+      fs, ...location, cache: {},
       trees: [git.TREE({ ref: head })],
       map: async (filepath, [entry]) => {
         if (entry === null || (await entry.type()) === 'tree' || !this.isSupported(filepath)) return;

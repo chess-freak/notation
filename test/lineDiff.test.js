@@ -54,5 +54,6 @@ describe('줄 변경 수', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  // git 을 200번 실행하므로 느린 CI 를 고려해 시간을 늘린다.
+  }, 30_000);
 });

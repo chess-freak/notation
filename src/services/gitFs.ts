@@ -28,12 +28,34 @@ export const createNotFoundError = (): Error & { code: string } => {
   return err;
 };
 
+/** 폴더 선택으로 받은 파일 목록을 경로로 바로 찾을 수 있게 정리한다. */
+const indexFiles = (files: File[], pathPrefix: string) => {
+  const byPath = new Map<string, File>();
+  const folders = new Map<string, Set<string>>();
+  files.forEach((file) => {
+    if (!file.webkitRelativePath.startsWith(pathPrefix)) return;
+    const relative = file.webkitRelativePath.substring(pathPrefix.length);
+    byPath.set(relative, file);
+
+    let folder = '';
+    relative.split('/').forEach((name) => {
+      if (!folders.has(folder)) folders.set(folder, new Set());
+      folders.get(folder)!.add(name);
+      folder = folder ? `${folder}/${name}` : name;
+    });
+  });
+  return { byPath, folders };
+};
+
 export const createLocalGitFs = (files: File[], pathPrefix: string): VirtualFileSystem => {
+  // Git 은 파일을 수없이 찾으므로 매번 목록 전체를 훑지 않는다.
+  const { byPath, folders } = indexFiles(files, pathPrefix);
+  const toKey = (path: string) => path.replace(/^\/+|\/+$/g, '');
+
   const fs: VirtualFileSystem = {
     promises: undefined as unknown as VirtualFileSystem,
     readFile: async (path, options) => {
-      const targetPath = pathPrefix + path.replace(/^\//, '');
-      const file = files.find((entry) => entry.webkitRelativePath === targetPath);
+      const file = byPath.get(toKey(path));
       if (!file) throw createNotFoundError();
       const data = new Uint8Array(await file.arrayBuffer());
       // isomorphic-git 은 refs 같은 텍스트 파일을 encoding 을 지정해 읽는다.
@@ -41,26 +63,13 @@ export const createLocalGitFs = (files: File[], pathPrefix: string): VirtualFile
       return encoding ? new TextDecoder(encoding).decode(data) : data;
     },
     stat: async (path) => {
-      const targetPath = pathPrefix + path.replace(/^\//, '');
-      const file = files.find((entry) => entry.webkitRelativePath === targetPath);
+      const key = toKey(path);
+      const file = byPath.get(key);
       if (file) return { mode: 0o100644, size: file.size, isDirectory: () => false, isFile: () => true };
-      const prefix = targetPath.endsWith('/') ? targetPath : `${targetPath}/`;
-      if (files.some((entry) => entry.webkitRelativePath.startsWith(prefix))) {
-        return { mode: 0o40000, isDirectory: () => true, isFile: () => false };
-      }
+      if (folders.has(key)) return { mode: 0o40000, isDirectory: () => true, isFile: () => false };
       throw createNotFoundError();
     },
-    readdir: async (path) => {
-      const targetPath = pathPrefix + path.replace(/^\//, '');
-      const prefix = targetPath.endsWith('/') ? targetPath : `${targetPath}/`;
-      const entries = new Set<string>();
-      files.forEach((entry) => {
-        if (entry.webkitRelativePath.startsWith(prefix)) {
-          entries.add(entry.webkitRelativePath.substring(prefix.length).split('/')[0]);
-        }
-      });
-      return Array.from(entries);
-    },
+    readdir: async (path) => Array.from(folders.get(toKey(path)) ?? []),
     lstat: async (path) => fs.stat(path),
     writeFile: async () => {},
     mkdir: async () => {},

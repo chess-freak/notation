@@ -30,5 +30,5 @@ export const createRepo = () => {
   });
 
   git('init', '-q', '-b', 'main');
-  return { git, write, commit, pickFolder, remove: () => rmSync(root, { recursive: true, force: true }) };
+  return { root, git, write, commit, pickFolder, remove: () => rmSync(root, { recursive: true, force: true }) };
 };
