@@ -124,6 +124,9 @@ export const listRemoteBranches = async (url: string): Promise<string[]> => {
   return refs.map((entry) => entry.ref.replace(/^refs\/heads\//, '')).filter(Boolean).sort();
 };
 
+/** `pull/7/head` 는 브랜치가 아니라 GitHub 가 PR 마다 두는 ref 다. */
+export const getPullNumber = (branch: string): string | undefined => /^pull\/(\d+)\/head$/.exec(branch)?.[1];
+
 export const cloneRepository = async (
   url: string,
   branch: string,
@@ -148,7 +151,7 @@ export const cloneRepository = async (
     },
   };
   // 소스는 Git 객체에서 바로 읽으므로 작업 파일을 풀지 않는다.
-  await git.clone({ ...options, ref: branch === 'HEAD' ? undefined : branch, noCheckout: true, noTags: true });
+  await git.clone({ ...options, ref: branch === 'HEAD' || getPullNumber(branch) ? undefined : branch, noCheckout: true, noTags: true });
 
   const local = (name: string) => git.resolveRef({ fs, ...location, ref: name });
   return {
@@ -157,6 +160,11 @@ export const cloneRepository = async (
     branches: () => listRemoteBranches(url),
     async resolve(name) {
       if (name === 'HEAD') return local('HEAD');
+      if (getPullNumber(name)) {
+        const { fetchHead } = await git.fetch({ ...options, ref: `refs/${name}`, tags: false });
+        if (!fetchHead) throw new Error(`PR 의 커밋을 받지 못했습니다: ${name}`);
+        return fetchHead;
+      }
       try {
         return await local(`refs/heads/${name}`);
       } catch {
