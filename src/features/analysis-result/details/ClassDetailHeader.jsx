@@ -15,10 +15,12 @@ const ClassDetailHeader = ({ data, isEditing, onUpdate, itemBaseStyle, inputBase
           >
             <option value="class">Class</option>
             <option value="interface">Interface</option>
+            <option value="enum">Enum</option>
+            <option value="record">Record</option>
           </select>
         ) : (
           <span style={{ ...itemBaseStyle, width: '110px', justifyContent: 'left', border: '1px solid transparent', fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--app-primary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            {data.type === 'interface' ? 'Interface' : 'Class'}
+            {{ interface: 'Interface', enum: 'Enum', record: 'Record' }[data.type] ?? 'Class'}
           </span>
         )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--panel-gap)', flexWrap: 'nowrap', width: '100%' }}>

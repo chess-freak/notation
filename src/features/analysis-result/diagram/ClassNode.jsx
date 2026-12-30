@@ -11,7 +11,7 @@ const ClassNode = ({ data, selected }) => (
   <div className={`class-box${data.isExternal ? ' external' : ''}${selected ? ' selected' : ''}`}>
     <Handle type="target" position={Position.Top} />
     <header title={data.id}>
-      {data.isInterface && <em>«I» </em>}
+      {data.badge && <em>{data.badge}</em>}
       {data.id}
     </header>
     <Rows rows={data.fields} />

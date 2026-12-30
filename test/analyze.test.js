@@ -294,3 +294,52 @@ describe('메모리', () => {
     released.forEach((deleted) => expect(deleted).toHaveBeenCalledTimes(1));
   });
 });
+
+describe('java enum, record', () => {
+  const code = `
+    interface I {} class Item {}
+    enum Color implements I { RED, GREEN("g") { void x() {} }; private Item item; Color() {} void paint() {} }
+    record Order(int id, List<Item> items) implements I { Order { } int total() { return 0; } }`;
+
+  it('enum 의 항목과 멤버', () => {
+    const { Color } = analyze('java', code);
+    expect(Color.type).toBe('enum');
+    expect(Color.implements).toEqual(['I']);
+    expect(members(Color.fields)).toEqual(['public RED', 'public GREEN', 'private item: Item']);
+    expect(members(Color.methods)).toEqual(['private Color', 'private paint: void']);
+  });
+
+  it('record 의 구성 요소는 필드다', () => {
+    const { Order } = analyze('java', code);
+    expect(Order.type).toBe('record');
+    expect(Order.implements).toEqual(['I']);
+    expect(members(Order.fields)).toEqual(['private id: int', 'private items: List<Item>']);
+    expect(members(Order.methods)).toEqual(['private Order', 'private total: int']);
+    expect(links(Order)).toEqual(['composition Item items']);
+  });
+});
+
+describe.each(['ts', 'tsx'])('%s enum', (ext) => {
+  it('항목을 필드로 읽는다', () => {
+    const { E } = analyze(ext, `enum E { A, B = 2, "c", // 설명
+    }`);
+    expect(E.type).toBe('enum');
+    expect(members(E.fields)).toEqual(['public A', 'public B', 'public "c"']);
+  });
+});
+
+it.each([
+  ['java', 'class A { void f(int a, List<String> b, Object... c) {} }', ['int', 'List<String>', 'Object...']],
+  ['ts', 'class A { f(a: number, b?: Map<string, number>, c = 1) {} }', ['number', 'Map<string,number>', '']],
+  ['js', 'class A { f(a, /* 설명 */ b) {} }', ['', '']],
+  ['cs', 'class A { void f(int a, params string[] b) {} }', ['int', 'string[]']],
+  ['cpp', 'class A { void f(int a, char* b, const T& c); };', ['int', 'char*', 'T&']],
+  ['py', 'class A:\n    def f(self, a: int, b): pass', ['', 'int', '']],
+])('%s: 메서드 파라미터 타입을 저장한다', (ext, code, params) => {
+  expect(analyze(ext, code).A.methods.find((m) => m.name === 'f').params).toEqual(params);
+});
+
+it('중첩 클래스는 바깥 이름을 함께 가진다', () => {
+  const { Builder } = analyze('java', 'class Order { static class Builder {} }');
+  expect(Builder.scope).toBe('Order.Builder');
+});

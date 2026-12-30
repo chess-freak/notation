@@ -19,6 +19,12 @@ const addAssociation = (
   }
 };
 
+const CLASS_KINDS: Record<string, ClassInfo['type']> = {
+  interface_declaration: 'interface',
+  enum_declaration: 'enum',
+  record_declaration: 'record',
+};
+
 const getAssignmentFieldInfo = (node: TreeSitterNodeLike) => {
   if (node.type !== 'assignment_expression') return null;
   const leftNode = node.childForFieldName('left');
@@ -84,7 +90,8 @@ export const analyzeSourceCode = (
     const classes: ClassInfo[] = [];
     const effectiveMetadata = projectClassMetadata.size > 0 ? projectClassMetadata : extractClassMetadata(parser, lang, config, sourceCode);
 
-    const traverse = (node: TreeSitterNodeLike) => {
+    const traverse = (node: TreeSitterNodeLike, outer = '') => {
+      let scope = outer;
       if (config.classNodes.includes(node.type)) {
         let nameNode = node.childForFieldName('identifier') || node.childForFieldName('name');
         if (!nameNode) {
@@ -104,9 +111,12 @@ export const analyzeSourceCode = (
 
         if (!body && node.type.endsWith('_specifier')) return;
 
+        const name = nameNode.text.split('.').pop()!.replace(/[<>[\];{}]/g, '').trim();
+        scope = outer ? `${outer}.${name}` : name;
         const classInfo: ClassInfo = {
-          name: nameNode.text.split('.').pop()!.replace(/[<>[\];{}]/g, '').trim(),
-          type: node.type.includes('interface') ? 'interface' : 'class',
+          name,
+          scope,
+          type: CLASS_KINDS[node.type] ?? 'class',
           parents: [],
           implements: [],
           methods: [],
@@ -168,7 +178,7 @@ export const analyzeSourceCode = (
         classes.push(classInfo);
       }
 
-      for (let i = 0; i < node.childCount; i++) traverse(node.child(i));
+      for (let i = 0; i < node.childCount; i++) traverse(node.child(i), scope);
     };
 
     if (tree == null) return [];

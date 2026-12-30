@@ -52,3 +52,23 @@ describe('같은 이름의 클래스', () => {
     expect(result.Memory.implements).toEqual(['Store (a/Store.ts)']);
   });
 });
+
+describe('클래스 ID', () => {
+  const ids = (classes) => refine(classes).map((c) => c.id);
+
+  it('같은 이름의 클래스가 생겨도 바뀌지 않는다', () => {
+    const before = refine([cls('User', 'src/admin/User.ts')]);
+    const after = refine([cls('User', 'src/admin/User.ts'), cls('User', 'src/shop/User.ts')]);
+    expect(after[0].name).not.toBe(before[0].name);
+    expect(after[0].id).toBe(before[0].id);
+  });
+
+  it('중첩 클래스는 바깥 이름으로, 그래도 겹치면 번호로 구분한다', () => {
+    expect(ids([
+      cls('Builder', 'a/T.java', { scope: 'Order.Builder' }),
+      cls('Builder', 'a/T.java', { scope: 'User.Builder' }),
+      cls('Node', 'a/T.java'),
+      cls('Node', 'a/T.java'),
+    ])).toEqual(['a/T.java::Order.Builder', 'a/T.java::User.Builder', 'a/T.java::Node', 'a/T.java::Node#2']);
+  });
+});

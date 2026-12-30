@@ -25,6 +25,12 @@ const unwrapType = (node: TreeSitterNodeLike | null) =>
 
 const typeText = (node: TreeSitterNodeLike | null | undefined) => node?.text.trim() ?? '';
 
+/** 줄바꿈이나 띄어쓰기만 바뀐 것은 같은 타입으로 본다. */
+const signatureType = (node: TreeSitterNodeLike | null | undefined) => node?.text.replace(/\s+/g, '') ?? '';
+
+const parameterNodes = (method: TreeSitterNodeLike) =>
+  (method.childForFieldName('parameters')?.namedChildren ?? []).filter((c) => c.type !== 'comment');
+
 const newExpressionTarget = (value: TreeSitterNodeLike | null): string => {
   if (value?.type !== 'new_expression') return '';
   const ctor = value.childForFieldName('constructor');
@@ -48,11 +54,13 @@ const scriptVisibility = (node: TreeSitterNodeLike, name: string) =>
   name.startsWith('#') ? 'private' : readModifier(node) ?? 'public';
 
 const collectScriptParameters = (members: Members, method: TreeSitterNodeLike) => {
-  for (const param of method.childForFieldName('parameters')?.namedChildren ?? []) {
+  const types: string[] = [];
+  for (const param of parameterNodes(method)) {
     let name = param.childForFieldName('pattern');
     if (name?.type === 'rest_pattern') name = name.namedChildren[0];
     const type = unwrapType(param.childForFieldName('type'));
     addParameter(members, name, type);
+    types.push(signatureType(type));
 
     // TypeScript 생성자의 `private repo: Repo` 는 필드이기도 하다.
     const isProperty = param.children.some((c) => c.type === 'accessibility_modifier' || c.type === 'readonly');
@@ -65,6 +73,7 @@ const collectScriptParameters = (members: Members, method: TreeSitterNodeLike) =
       });
     }
   }
+  return types;
 };
 
 const collectScriptMember = (members: Members, node: TreeSitterNodeLike, methodNodes: string[], fieldNodes: string[]) => {
@@ -77,8 +86,8 @@ const collectScriptMember = (members: Members, node: TreeSitterNodeLike, methodN
       name,
       type: typeText(unwrapType(node.childForFieldName('return_type'))),
       visibility: scriptVisibility(node, name),
+      params: collectScriptParameters(members, node),
     });
-    collectScriptParameters(members, node);
   } else if (fieldNodes.includes(node.type)) {
     const type = unwrapType(node.childForFieldName('type'));
     const created = newExpressionTarget(node.childForFieldName('value'));
@@ -99,14 +108,17 @@ const collectJavaMember = (members: Members, node: TreeSitterNodeLike, inInterfa
   if (methodNodes.includes(node.type)) {
     const name = node.childForFieldName('name');
     if (!name) return;
-    members.methods.push({ name: name.text, type: typeText(node.childForFieldName('type')), visibility });
-    for (const param of node.childForFieldName('parameters')?.namedChildren ?? []) {
+    const params: string[] = [];
+    members.methods.push({ name: name.text, type: typeText(node.childForFieldName('type')), visibility, params });
+    for (const param of parameterNodes(node)) {
       if (param.type === 'spread_parameter') {
         const declarator = param.namedChildren.find((c) => c.type === 'variable_declarator');
         const type = param.namedChildren.find((c) => c.type !== 'variable_declarator' && c.type !== 'modifiers');
         addParameter(members, declarator?.childForFieldName('name'), type);
+        params.push(`${signatureType(type)}...`);
       } else {
         addParameter(members, param.childForFieldName('name'), param.childForFieldName('type'));
+        params.push(signatureType(param.childForFieldName('type')));
       }
     }
   } else if (fieldNodes.includes(node.type)) {
@@ -122,17 +134,21 @@ const collectJavaMember = (members: Members, node: TreeSitterNodeLike, inInterfa
 
 const collectCsharpParameters = (members: Members, method: TreeSitterNodeLike) => {
   let looseType: TreeSitterNodeLike | null = null;
-  for (const child of method.childForFieldName('parameters')?.namedChildren ?? []) {
+  const types: string[] = [];
+  for (const child of parameterNodes(method)) {
     if (child.type === 'parameter') {
       addParameter(members, child.childForFieldName('name'), child.childForFieldName('type'));
+      types.push(signatureType(child.childForFieldName('type')));
     } else if (child.type === 'identifier' && looseType) {
       // `params Item[] items` 는 parameter 노드 없이 타입과 이름이 나열된다.
       addParameter(members, child, looseType);
+      types.push(signatureType(looseType));
       looseType = null;
     } else {
       looseType = child;
     }
   }
+  return types;
 };
 
 const collectCsharpMember = (members: Members, node: TreeSitterNodeLike, inInterface: boolean, methodNodes: string[], fieldNodes: string[]) => {
@@ -141,8 +157,12 @@ const collectCsharpMember = (members: Members, node: TreeSitterNodeLike, inInter
   if (methodNodes.includes(node.type)) {
     const name = node.childForFieldName('name');
     if (!name) return;
-    members.methods.push({ name: name.text, type: typeText(node.childForFieldName('returns')), visibility });
-    collectCsharpParameters(members, node);
+    members.methods.push({
+      name: name.text,
+      type: typeText(node.childForFieldName('returns')),
+      visibility,
+      params: collectCsharpParameters(members, node),
+    });
   } else if (fieldNodes.includes(node.type)) {
     const declaration = node.namedChildren.find((c) => c.type === 'variable_declaration');
     const owner = declaration ?? node;
@@ -191,9 +211,13 @@ const collectCppDeclaration = (members: Members, node: TreeSitterNodeLike, visib
     const fn = findFunctionDeclarator(declarator);
     if (fn) {
       const name = fn.type === 'operator_cast' ? fn.text.split('(')[0].trim() : findCppName(fn);
-      members.methods.push({ name, type: typeText(type), visibility });
-      for (const param of fn.childForFieldName('parameters')?.namedChildren ?? []) {
+      const params: string[] = [];
+      members.methods.push({ name, type: typeText(type), visibility, params });
+      for (const param of parameterNodes(fn)) {
         const paramName = param.childForFieldName('declarator');
+        // `int*` 의 `*` 는 이름 쪽에 붙어 있으므로 이름만 빼고 타입에 더한다.
+        const suffix = paramName ? signatureType(paramName).replace(findCppName(paramName), '') : '';
+        params.push(`${signatureType(param.childForFieldName('type'))}${suffix}`);
         members.parameters.push({
           label: paramName ? findCppName(paramName) : '',
           targets: getReferencedNames(param.childForFieldName('type')),
@@ -291,9 +315,10 @@ const collectPythonBody = (members: Members, body: TreeSitterNodeLike) => {
     const name = method.childForFieldName('name')!.text;
     const isAccessor = isDecorated && statement.namedChildren.some((c) => c.type === 'decorator' && /\.(setter|deleter)$/.test(c.text));
     if (!isAccessor) {
-      members.methods.push({ name, type: typeText(method.childForFieldName('return_type')), visibility: pythonVisibility(name) });
+      const params = parameterNodes(method).map((param) => signatureType(getPythonParameter(param).type));
+      members.methods.push({ name, type: typeText(method.childForFieldName('return_type')), visibility: pythonVisibility(name), params });
     }
-    for (const param of method.childForFieldName('parameters')?.namedChildren ?? []) {
+    for (const param of parameterNodes(method)) {
       const { name: label, type } = getPythonParameter(param);
       members.parameters.push({ label, targets: getReferencedNames(type) });
     }
@@ -301,6 +326,26 @@ const collectPythonBody = (members: Members, body: TreeSitterNodeLike) => {
 
   // 클래스 본문의 선언이 우선하도록 마지막에 처리한다.
   methods.forEach((method) => collectSelfFields(members, method));
+};
+
+const addConstant = (members: Members, name: TreeSitterNodeLike | null | undefined) => {
+  if (name) members.fields.push({ name: name.text, type: '', visibility: 'public', targets: [] });
+};
+
+/** TypeScript enum 의 항목은 값을 지정하면 `enum_assignment` 로 감싸인다. */
+const collectScriptEnum = (members: Members, body: TreeSitterNodeLike) => {
+  body.namedChildren
+    .filter((child) => child.type !== 'comment')
+    .forEach((child) => addConstant(members, child.type === 'enum_assignment' ? child.childForFieldName('name') : child));
+};
+
+/** `record Point(int x)` 의 구성 요소는 필드다. */
+const collectRecordComponents = (members: Members, record: TreeSitterNodeLike) => {
+  for (const param of parameterNodes(record)) {
+    const name = param.childForFieldName('name');
+    const type = param.childForFieldName('type');
+    if (name) members.fields.push({ name: name.text, type: typeText(type), visibility: 'private', targets: getReferencedNames(type) });
+  }
 };
 
 export const collectMembers = (
@@ -318,9 +363,18 @@ export const collectMembers = (
   } else if (['cpp', 'h', 'hpp'].includes(ext)) {
     collectCppBody(members, body, classNode.type === 'struct_specifier' ? 'public' : 'private');
   } else if (ext === 'java') {
-    body.namedChildren.forEach((c) => collectJavaMember(members, c, inInterface, methodNodes, fieldNodes));
+    if (classNode.type === 'record_declaration') collectRecordComponents(members, classNode);
+    // enum 은 항목 뒤의 필드와 메서드가 `enum_body_declarations` 안에 있다.
+    body.namedChildren
+      .flatMap((c) => (c.type === 'enum_body_declarations' ? c.namedChildren : [c]))
+      .forEach((c) => {
+        if (c.type === 'enum_constant') addConstant(members, c.childForFieldName('name'));
+        else collectJavaMember(members, c, inInterface, methodNodes, fieldNodes);
+      });
   } else if (ext === 'cs') {
     body.namedChildren.forEach((c) => collectCsharpMember(members, c, inInterface, methodNodes, fieldNodes));
+  } else if (classNode.type === 'enum_declaration') {
+    collectScriptEnum(members, body);
   } else {
     body.namedChildren.forEach((c) => collectScriptMember(members, c, methodNodes, fieldNodes));
   }

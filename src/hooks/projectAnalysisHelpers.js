@@ -74,10 +74,25 @@ const pickTarget = (source, candidates) => {
   return others.sort(compare)[0];
 };
 
+/**
+ * 커밋이 달라도 같은 클래스를 가리키는 ID. 화면에 보이는 이름은 같은 이름의 클래스가
+ * 생기면 바뀌므로 비교에는 쓸 수 없다.
+ */
+const createIds = (classes) => {
+  const counts = new Map();
+  return new Map(classes.map((cls) => {
+    const key = `${cls.filePath || ''}::${cls.scope || cls.name}`;
+    const count = (counts.get(key) || 0) + 1;
+    counts.set(key, count);
+    return [cls, count > 1 ? `${key}#${count}` : key];
+  }));
+};
+
 export const refineClasses = (classes, metadataMap) => {
   const named = classes.filter((cls) => cls.name !== 'Anonymous');
   const groups = groupByName(named);
   const names = createUniqueNames(groups);
+  const ids = createIds(named);
 
   const resolve = (source, name) => {
     const target = pickTarget(source, groups.get(name) || []);
@@ -97,6 +112,7 @@ export const refineClasses = (classes, metadataMap) => {
 
     return {
       ...cls,
+      id: ids.get(cls),
       name: names.get(cls),
       parents: [...new Set(parents)],
       implements: [...new Set(interfaces)],

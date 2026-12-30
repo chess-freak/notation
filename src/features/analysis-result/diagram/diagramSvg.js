@@ -18,7 +18,7 @@ const marker = (name) => {
 
 const text = (value, x, y, extra = '') => `<text x="${x}" y="${y}" fill="${TEXT}" ${extra}>${escapeXml(value)}</text>`;
 
-const box = ({ id, x, y, width, height, isInterface, fields, methods }, index) => {
+const box = ({ id, x, y, width, height, badge, fields, methods }, index) => {
   let top = y + HEADER_HEIGHT;
   const clipped = (content) => `<g clip-path="url(#box${index})">${content}</g>`;
   const section = (rows) => {
@@ -30,7 +30,7 @@ const box = ({ id, x, y, width, height, isInterface, fields, methods }, index) =
   };
   return `<clipPath id="box${index}"><rect x="${x}" y="${y}" width="${width - 6}" height="${height}"/></clipPath>`
     + `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="6" fill="#fff" stroke="${BORDER}"/>`
-    + clipped(text(isInterface ? `«I» ${id}` : id, x + width / 2, y + 21, 'text-anchor="middle" font-weight="700"'))
+    + clipped(text(`${badge}${id}`, x + width / 2, y + 21, 'text-anchor="middle" font-weight="700"'))
     + section(fields) + section(methods);
 };
 

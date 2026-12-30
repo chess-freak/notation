@@ -94,3 +94,14 @@ describe('Mermaid', () => {
     expect(out).toContain('+cb : （a） => void');
   });
 });
+
+it('enum 과 record 를 표시한다', () => {
+  const classes = ['enum', 'record'].map((type) => ({
+    name: `My${type}`, type, parents: [], implements: [], fields: [], methods: [], associations: [],
+  }));
+  expect(toMermaid(classes)).toContain('<<enumeration>>');
+  expect(toMermaid(classes)).toContain('<<record>>');
+  expect(toPlantUML(classes)).toContain('enum Myenum {');
+  expect(toPlantUML(classes)).toContain('class Myrecord <<record>> {');
+  expect(toDOT(classes)).toContain('«enumeration»');
+});

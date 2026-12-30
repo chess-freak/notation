@@ -6,6 +6,7 @@ export const LABEL_HEIGHT = 16;
 
 const CHAR_WIDTH = 7.3; // 12px 고정폭 글꼴
 const MAX_WIDTH = 520;
+const BADGES = { interface: '«I» ', enum: '«E» ', record: '«R» ' };
 const VISIBILITY = { private: '-', protected: '#', internal: '~' };
 const DIRECTIONS = { TB: 'DOWN', LR: 'RIGHT', BT: 'UP', RL: 'LEFT' };
 
@@ -19,17 +20,17 @@ const toRow = (member, isMethod) => {
 };
 
 const toBox = (name, cls) => {
-  const isInterface = cls?.type === 'interface';
+  const badge = BADGES[cls?.type] ?? '';
   const fields = (cls?.fields ?? []).map((m) => toRow(m, false));
   const methods = (cls?.methods ?? []).map((m) => toRow(m, true));
   const widest = Math.max(
-    textWidth(isInterface ? `«I» ${name}` : name) + 24,
+    textWidth(`${badge}${name}`) + 24,
     ...[...fields, ...methods].map((row) => textWidth(row) + 22),
   );
   const section = (rows) => (rows.length ? rows.length * ROW_HEIGHT + SECTION_PADDING : 0);
   return {
     id: name,
-    isInterface,
+    badge,
     isExternal: !cls,
     fields,
     methods,

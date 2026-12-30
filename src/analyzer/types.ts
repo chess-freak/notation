@@ -4,6 +4,8 @@ export interface MemberInfo {
   name: string;
   type: string;
   visibility: string;
+  /** 메서드 파라미터의 타입. 타입을 적지 않은 언어는 빈 문자열이며, 개수는 유지한다. */
+  params?: string[];
 }
 
 export interface AssociationInfo {
@@ -14,7 +16,9 @@ export interface AssociationInfo {
 
 export interface ClassInfo {
   name: string;
-  type: 'class' | 'interface';
+  type: 'class' | 'interface' | 'enum' | 'record';
+  /** 바깥 클래스를 포함한 이름. 예: `Order.Builder` */
+  scope: string;
   parents: string[];
   implements: string[];
   methods: MemberInfo[];

@@ -25,6 +25,8 @@ const createIdMap = (classes) => {
   return getId;
 };
 
+const STEREOTYPES = { interface: 'interface', enum: 'enumeration', record: 'record' };
+
 /* Mermaid */
 
 // Mermaid 가 문법이나 서식으로 읽는 기호를 화면에 그대로 보이도록 바꾼다.
@@ -65,7 +67,7 @@ export const toMermaid = (classes, direction = 'TB') => {
   classes.forEach((cls) => {
     const id = getId(cls.name);
     script += `    class ${head(cls.name)} {\n`;
-    if (cls.type === 'interface') script += '        <<interface>>\n';
+    if (STEREOTYPES[cls.type]) script += `        <<${STEREOTYPES[cls.type]}>>\n`;
     cls.fields.map(toMember).forEach((f) => {
       const type = f.type ? ` : ${mermaidType(f.type)}` : '';
       script += `        ${vis(f.visibility)}${mermaidType(f.name)}${type}\n`;
@@ -110,7 +112,10 @@ export const toPlantUML = (classes) => {
   let script = '';
   classes.forEach((cls) => {
     const id = getId(cls.name);
-    script += `${cls.type || 'class'} ${declare(cls.name)} {\n`;
+    // PlantUML 의 record 키워드는 최신 버전에만 있어 표시로 남긴다.
+    script += cls.type === 'record'
+      ? `class ${declare(cls.name)} <<record>> {\n`
+      : `${cls.type || 'class'} ${declare(cls.name)} {\n`;
     // 괄호가 있는 타입이 메서드로 읽히지 않도록 종류를 명시한다.
     cls.fields.map(toMember).forEach((f) => {
       const type = f.type ? ` : ${plantText(f.type)}` : '';
@@ -156,7 +161,7 @@ export const toDOT = (classes) => {
       return `${dotRecord(`${vis(m.visibility)}${m.name}()${type}`)}\\l`;
     }).join('');
 
-    const stereotype = cls.type === 'interface' ? '«interface»\\n' : '';
+    const stereotype = STEREOTYPES[cls.type] ? `«${STEREOTYPES[cls.type]}»\\n` : '';
     script += `  ${dotId(cls.name)} [label="{${stereotype}${dotRecord(cls.name)}|${fields}|${methods}}"];\n`;
 
     // 화살표를 거꾸로 그려 부모(소유자)를 위에 두고, 기호는 부모(소유자) 쪽에 붙인다.
