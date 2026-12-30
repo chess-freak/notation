@@ -1,0 +1,27 @@
+.source-view { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; outline: none; text-align: left; }
+.source-code { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 48px; background: var(--panel-code-bg); color: var(--panel-text); font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; tab-size: 4; }
+.source-code > div { width: fit-content; min-width: 100%; }
+.source-code > div.current { background: color-mix(in srgb, var(--app-primary) 16%, transparent); }
+.source-code mark { background: color-mix(in srgb, var(--app-warning) 45%, transparent); color: inherit; }
+.source-find { position: absolute; top: 8px; right: 16px; z-index: 2; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 32px); padding: 4px; background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: var(--control-radius); box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18); }
+.source-find .app-input { width: 180px; min-width: 0; }
+.source-find-count { padding: 0 4px; font-size: 0.75rem; color: var(--panel-muted); white-space: nowrap; }
+.source-find button { flex: 0 0 26px; width: 26px; height: 26px; margin: 0; padding: 0; border: 0; border-radius: var(--control-radius); background: transparent; color: inherit; cursor: pointer; }
+.source-find button:hover:not(:disabled) { background: var(--panel-bg-2); }
+.source-find button:disabled { opacity: 0.4; cursor: default; }
+.source-code.wrap { overflow-x: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.source-code.wrap > div { width: auto; min-width: 0; }
+.source-tools { position: absolute; right: 16px; bottom: 10px; z-index: 2; display: flex; gap: 2px; padding: 3px; background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: var(--control-radius); opacity: 0.7; transition: opacity 0.2s; }
+.source-tools:hover, .source-tools:focus-within { opacity: 1; }
+.source-tools button { height: 26px; margin: 0; padding: 0 8px; border: 0; border-radius: var(--control-radius); background: transparent; color: var(--panel-muted); font-size: 0.75rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.source-tools button[aria-pressed='true'] { background: var(--app-link-bg); color: var(--app-link-text); }
+.source-tools button:disabled { opacity: 0.4; cursor: default; }
+/* 구문 색. 어두운 테마에서는 밝은 색을 쓴다. */
+.source-code { --code-keyword: #8250df; --code-string: #0a7a43; --code-comment: #6e7781; --code-number: #b35900; --code-title: #0550ae; --code-type: #953800; }
+[data-theme='dark'] .source-code { --code-keyword: #c4a2ff; --code-string: #7ee2a8; --code-comment: #8b949e; --code-number: #ffb86b; --code-title: #79c0ff; --code-type: #ffa657; }
+.source-code .hljs-keyword, .source-code .hljs-meta, .source-code .hljs-selector-tag { color: var(--code-keyword); }
+.source-code .hljs-string, .source-code .hljs-regexp, .source-code .hljs-char.escape_ { color: var(--code-string); }
+.source-code .hljs-comment, .source-code .hljs-doctag { color: var(--code-comment); font-style: italic; }
+.source-code .hljs-number, .source-code .hljs-literal, .source-code .hljs-symbol { color: var(--code-number); }
+.source-code .hljs-title { color: var(--code-title); }
+.source-code .hljs-type, .source-code .hljs-built_in, .source-code .hljs-title.class_ { color: var(--code-type); }

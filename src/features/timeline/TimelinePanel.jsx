@@ -1,78 +1,34 @@
-import { useState } from 'react';
+import { Fragment } from 'react';
 import TimelineChart from './TimelineChart';
+import { laneColor } from './commitGraph';
 import './timeline.css';
 
-const formatCommit = (commit) => `${commit.shortOid} · ${commit.date} · ${commit.message || '(메시지 없음)'}`;
-
-/** 작성자와 표시 기간은 타임라인에만 적용한다. */
-const TimelinePanel = ({
-  commits, allCommits, executorOptions, filters, onFiltersChange, showCommitIds, onShowCommitIdsChange,
-  selection, onSelect, status,
-}) => {
-  const [executorMenuOpen, setExecutorMenuOpen] = useState(false);
-
-  const toggleExecutor = (executor) => {
-    const { executors } = filters;
-    onFiltersChange({
-      executors: executors.includes(executor) ? executors.filter((e) => e !== executor) : [...executors, executor],
-    });
-  };
-
-  // 표시 기간의 목록은 최신 커밋이 앞이다.
-  const options = [...allCommits].reverse();
-  const indexOf = (oid) => (oid ? options.findIndex((c) => c.oid.startsWith(oid)) : -1);
-  const startIndex = indexOf(filters.startCommit);
-  const endIndex = indexOf(filters.endCommit);
-  const rangeSelect = (key, emptyLabel, isDisabled) => (
-    <select
-      className="app-select"
-      value={options[indexOf(filters[key])]?.oid ?? ''}
-      onChange={(e) => onFiltersChange({ [key]: e.target.value })}
-      aria-label={emptyLabel}
-    >
-      <option value="">{emptyLabel}</option>
-      {options.map((commit, i) => <option key={commit.oid} value={commit.oid} disabled={isDisabled(i)}>{formatCommit(commit)}</option>)}
-    </select>
-  );
-
-  return (
-    <section className="timeline-panel">
-      <header className="timeline-header">
-        <div className="timeline-menu">
-          <button className="app-btn app-btn-sm" onClick={() => setExecutorMenuOpen(!executorMenuOpen)} disabled={!executorOptions.length}>
-            {filters.executors.length ? `작성자 ${filters.executors.length}명` : '작성자 전체'} ▾
-          </button>
-          {executorMenuOpen && (
-            <div className="timeline-menu-list">
-              <label>
-                <input type="checkbox" checked={!filters.executors.length} onChange={() => onFiltersChange({ executors: [] })} />
-                전체
-              </label>
-              {executorOptions.map((executor) => (
-                <label key={executor}>
-                  <input type="checkbox" checked={filters.executors.includes(executor)} onChange={() => toggleExecutor(executor)} />
-                  <span>{executor}</span>
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
-        <span className="timeline-label">표시 기간</span>
-        {rangeSelect('startCommit', '처음부터', (i) => endIndex >= 0 && i < endIndex)}
-        {rangeSelect('endCommit', '끝까지', (i) => startIndex >= 0 && i > startIndex)}
+/** 고른 구간의 커밋별 줄 수. 구간은 사이드바에서 고른 커밋이 정한다. */
+const TimelinePanel = ({ commits, showCommitIds, onShowCommitIdsChange, selection, status, lanes, names, parents }) => (
+  <section className="timeline-panel">
+    <header className="timeline-header">
+      <span className="timeline-label">{selection.length > 1 ? '두 커밋 사이' : '처음부터 고른 커밋까지'}</span>
+      <span className="timeline-label">{status}</span>
+      {names.length > 1 && (
+        <span className="timeline-label timeline-legend">
+          {names.map((name, lane) => <Fragment key={name}><i style={{ background: laneColor(lane), borderRadius: '50%' }} />{name}</Fragment>)}
+        </span>
+      )}
+      {/* 줄이 바뀌어도 두 항목은 오른쪽에 함께 붙어 있다. */}
+      <span className="timeline-view">
         <label className="timeline-label">
           <input type="checkbox" checked={showCommitIds} onChange={(e) => onShowCommitIdsChange(e.target.checked)} />
           커밋 Id 표시
         </label>
-        <span className="timeline-label">{status}</span>
         <span className="timeline-label timeline-legend">
           <i style={{ background: 'var(--app-success)' }} />추가
           <i style={{ background: 'var(--app-danger)' }} />삭제
+          <i style={{ background: 'var(--app-moved)' }} />이동
         </span>
-      </header>
-      <TimelineChart commits={commits} selection={selection} showCommitIds={showCommitIds} onSelect={onSelect} />
-    </section>
-  );
-};
+      </span>
+    </header>
+    <TimelineChart commits={commits} selection={selection} showCommitIds={showCommitIds} lanes={lanes} names={names} parents={parents} />
+  </section>
+);
 
 export default TimelinePanel;

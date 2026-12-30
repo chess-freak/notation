@@ -1,6 +1,6 @@
 // 커밋이 많아도 가로 스크롤 없이 한 화면에 모두 그린다.
 /** 양 끝 여백. 첫 커밋의 기울인 Id 가 잘리지 않을 만큼 둔다. */
-export const EDGE = 28;
+export const EDGE = 36;
 /** 커밋 Id 가 겹치지 않는 최소 간격 */
 export const LABEL_STEP = 14;
 

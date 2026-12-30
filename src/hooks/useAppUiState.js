@@ -1,22 +1,20 @@
 import { useState } from 'react';
+import { isQueryableRepoUrl } from '../services/repoUrl';
+import { readViewParams } from '../services/viewParams';
 
 const getInitialGitUrl = () => {
   if (typeof window === 'undefined') return '';
-  return new URLSearchParams(window.location.search).get('gitUrl') || '';
-};
-
-const getInitialActiveTab = () => {
-  if (typeof window === 'undefined') return 'input';
-  return new URLSearchParams(window.location.search).get('gitUrl') ? 'git' : 'input';
+  return readViewParams(window.location.search).repoUrl;
 };
 
 export const useAppUiState = () => {
   const [extension, setExtension] = useState('js');
   const [layoutDir, setLayoutDir] = useState('TB');
   const [gitUrl, setGitUrl] = useState(getInitialGitUrl);
-  const [activeTab, setActiveTab] = useState(getInitialActiveTab);
+  const [activeTab, setActiveTab] = useState(() => (gitUrl ? 'git' : 'input'));
   const [showText, setShowText] = useState(false);
-  const [showAnalysisModal, setShowAnalysisModal] = useState(true);
+  // 주소에 저장소가 있으면 바로 열므로 시작 창을 띄우지 않는다.
+  const [showAnalysisModal, setShowAnalysisModal] = useState(() => !isQueryableRepoUrl(getInitialGitUrl()));
   const [showExportModal, setShowExportModal] = useState(false);
 
   return {

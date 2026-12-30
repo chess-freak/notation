@@ -9,13 +9,16 @@ import { useAnalyzerBootstrap } from './hooks/useAnalyzerBootstrap';
 import { GitHistoryAnalyzer } from './services/GitHistoryAnalyzer';
 import { readViewParams, writeViewParams } from './services/viewParams';
 import { isQueryableRepoUrl } from './services/repoUrl';
+import { getPullNumber } from './services/repository';
 import { nameFromZip } from './services/projectName';
 import { useRepository } from './features/repository/useRepository';
 import RepoPanel from './features/repository/RepoPanel';
 import TimelinePanel from './features/timeline/TimelinePanel';
+import { assignLanes, historyRange } from './features/timeline/commitGraph';
 import ClassList from './features/classlist/ClassList';
 import { buildComparisonView, filterByDirectory, listDirectories } from './features/view/buildView';
 import Sidebar from './features/sidebar/Sidebar';
+import NavSection from './features/sidebar/NavSection';
 import AnalysisModal from './components/AnalysisModal';
 import ExportModal from './components/ExportModal';
 import AppStyles from './components/AppStyles';
@@ -81,12 +84,9 @@ const App = () => {
   const [pathFilter, setPathFilter] = useState({ paths: initialView.paths, exclude: initialView.exclude });
   const [filters, setFilters] = useState({
     executors: initialView.executors,
-    startCommit: initialView.startCommit,
-    endCommit: initialView.endCommit,
   });
   const [showCommitIds, setShowCommitIds] = useState(initialView.showCommitIds);
-  const [showAll, setShowAll] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [showAll, setShowAll] = useState(true);
   const [classQuery, setClassQuery] = useState('');
   const [staticFailed, setStaticFailed] = useState([]);
   const [zipName, setZipName] = useState('');
@@ -94,6 +94,7 @@ const App = () => {
   const repository = useRepository({
     analyzer,
     pathFilter,
+    initialUrl: isQueryableRepoUrl(initialView.repoUrl) ? initialView.repoUrl : '',
     onSnapshot: (snapshot) => {
       setCurrentClasses(snapshot.classes);
       setStaticFailed(snapshot.failedFiles);
@@ -104,9 +105,9 @@ const App = () => {
   const comparing = selection.length === 2;
 
   // 직접 입력한 코드와 샘플은 이름이 없다.
-  const projectName = repo?.name ?? zipName;
+  const projectName = repository.name || zipName;
   useEffect(() => {
-    document.title = projectName || 'notation';
+    document.title = projectName ? `notation | ${projectName}` : 'notation';
   }, [projectName]);
 
   // 구조 보기와 비교 보기가 같은 화면을 쓴다.
@@ -145,37 +146,55 @@ const App = () => {
   );
 
   // 히스토리 분석이 끝나기 전에도 커밋을 고를 수 있게, 줄 수 없이 먼저 보여 준다.
-  const allCommits = useMemo(
-    () => history.raw?.rawCommits ?? [...commits].reverse().map((commit) => ({ ...commit, files: [] })),
-    [history.raw, commits],
+  const graph = useMemo(() => ({
+    commits: [...commits].reverse(),
+    heads: [repository.head, repository.head2],
+  }), [commits, repository.head, repository.head2]);
+  const range = useMemo(() => historyRange(commits, selection), [commits, selection]);
+  const lanes = useMemo(() => assignLanes(graph.commits, graph.heads), [graph]);
+  const parentsOf = useMemo(() => new Map(graph.commits.map((commit) => [commit.oid, commit.parents])), [graph]);
+  const branchNames = useMemo(
+    () => [repository.branch, repository.branch2].filter(Boolean)
+      .map((name) => (getPullNumber(name) ? `PR #${getPullNumber(name)}` : name)),
+    [repository.branch, repository.branch2],
+  );
+  const historyCommits = useMemo(
+    () => {
+      // 히스토리는 커밋 타임라인과 같은 순서로 그린다.
+      const analyzed = new Map(history.raw?.rawCommits.map((commit) => [commit.oid, commit]));
+      return graph.commits.filter((commit) => range.oids.has(commit.oid))
+        .map((commit) => analyzed.get(commit.oid) ?? { ...commit, files: [] });
+    },
+    [history.raw, graph.commits, range],
   );
   const timelineCommits = useMemo(
-    () => GitHistoryAnalyzer.applyFilters({ rawCommits: allCommits, commits: [] }, { ...filters, directory }).commits,
-    [allCommits, filters, directory],
+    () => GitHistoryAnalyzer.applyFilters({ rawCommits: historyCommits, commits: [] }, { ...filters, directory }).commits,
+    [historyCommits, filters, directory],
   );
-
-  const selectCommit = (oid, addToCompare) => {
-    repository.select(oid, addToCompare || adding);
-    setAdding(false);
+  // 고른 커밋을 다시 누르면 해제한다. 비교 중이면 남은 하나를, 하나였으면 최신 커밋을 본다.
+  const selectCommit = (oid, second) => {
+    if (!selection.includes(oid)) {
+      repository.setSlot(second ? 1 : 0, oid);
+      return;
+    }
+    repository.setSlot(0, selection.find((other) => other !== oid) ?? repository.head);
+    repository.setSlot(1, '');
   };
 
-  const handleChangeDirectory = (next) => {
-    setDirectory(next);
-    setFilters((prev) => ({ ...prev, startCommit: '', endCommit: '' }));
-  };
+  const updateFilters = (updates) => setFilters((prev) => ({ ...prev, ...updates }));
 
   const resetRepositoryView = () => {
     setDirectory('');
-    setFilters({ executors: [], startCommit: '', endCommit: '' });
-    setShowAll(false);
-    setAdding(false);
+    setFilters({ executors: [] });
+    setShowAll(true);
     setPathFilter({ paths: [], exclude: [] });
   };
 
   const openRepository = async (source, options) => {
-    if (!await repository.open(source, options)) return;
+    if (!await repository.open(source, options)) return false;
     setShowAnalysisModal(false);
     renameSelection(null);
+    return true;
   };
 
   const handleOpenRemote = (url) => {
@@ -198,8 +217,10 @@ const App = () => {
 
   const handleZip = async (event) => {
     leaveRepository();
+    // 분석이 끝나기 전에 이름부터 보여 주고, 실패하면 지운다.
+    setZipName(nameFromZip(event.target.files?.[0]?.name ?? ''));
     const fileName = await handleZipUpload(event);
-    if (fileName) setZipName(nameFromZip(fileName));
+    setZipName(fileName ? nameFromZip(fileName) : '');
   };
 
   const handleLoadSample = () => {
@@ -213,8 +234,11 @@ const App = () => {
   useEffect(() => {
     if (!analyzer || openedFromUrlRef.current) return;
     openedFromUrlRef.current = true;
-    const { repoUrl, branch, commit, compare } = initialView;
-    if (isQueryableRepoUrl(repoUrl)) void openRepository(repoUrl, { branch, commit, compare });
+    const { repoUrl, branch, branch2, commit, compare } = initialView;
+    // 열지 못하면 다른 입력을 고를 수 있게 시작 창을 띄운다.
+    if (isQueryableRepoUrl(repoUrl)) {
+      void openRepository(repoUrl, { branch, branch2, commit, compare }).then((opened) => opened || setShowAnalysisModal(true));
+    }
   });
 
   // 저장소를 열면 주소로 같은 화면을 다시 열 수 있게 한다.
@@ -223,6 +247,7 @@ const App = () => {
     window.history.replaceState(null, '', writeViewParams(window.location.href, {
       repoUrl: repo.url,
       branch: repository.branch,
+      branch2: repository.branch2,
       directory,
       ...filters,
       showCommitIds,
@@ -230,7 +255,7 @@ const App = () => {
       compare: comparing ? selection[0] : '',
       ...pathFilter,
     }));
-  }, [repo, repository.branch, directory, filters, showCommitIds, selection, comparing, pathFilter]);
+  }, [repo, repository.branch, repository.branch2, directory, filters, showCommitIds, selection, comparing, pathFilter]);
 
   useAnalyzerBootstrap({ analyzer, setAnalyzer, extension, activeTab });
 
@@ -289,12 +314,13 @@ const App = () => {
 
   const busy = isProcessing || Boolean(repository.opening);
   const shortId = (oid) => oid?.slice(0, 7);
-  // 사이드바를 접어도 무엇을 보고 있는지 알 수 있게 한다.
+  // Git 비교를 접어도 무엇을 보고 있는지 알 수 있게 한다.
   const summary = !repo ? ''
     : comparing
       ? `${shortId(selection[0])} → ${shortId(selection[1])}${view.comparison ? ` +${view.comparison.added.length} −${view.comparison.removed.length} ~${view.comparison.changed.length}` : ''}`
       : shortId(selection[0]) ?? '';
-  const emptyMessage = repository.loading ? '구조 분석 중...' : comparing ? '구조 변화 없음' : undefined;
+  // 시작 창이 없을 때도 진행 상황이 보이게 한다.
+  const emptyMessage = repository.opening ? repository.opening : repository.loading ? '구조 분석 중...' : comparing ? '구조 변화 없음' : undefined;
 
   return (
     <div style={{ padding: 0, margin: 0, width: '100%', minHeight: 0, height: '100dvh', maxHeight: '100dvh', overflow: 'hidden', backgroundColor: 'var(--app-bg)', color: 'var(--app-text)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
@@ -303,9 +329,6 @@ const App = () => {
       <div className="app-shell">
         <Sidebar
           title={projectName}
-          summary={summary}
-          searching={classQuery !== ''}
-          search={<input className="app-input" value={classQuery} onChange={(e) => setClassQuery(e.target.value)} placeholder={`클래스 검색 (${view.classes.length})`} aria-label="클래스 검색" />}
           theme={theme}
           onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
           onOpenExport={() => setShowExportModal(true)}
@@ -313,30 +336,40 @@ const App = () => {
         >
           {(closeDrawer) => (
             <>
-              {(repo || directories.length > 0 || repository.opening) && (
-                <RepoPanel
-                  repository={{ ...repository, select: selectCommit }}
-                  directory={directory}
-                  directories={directories}
-                  onDirectoryChange={handleChangeDirectory}
-                  comparison={view.comparison}
-                  showAll={showAll}
-                  onShowAllChange={setShowAll}
-                  adding={adding}
-                  onAddingChange={setAdding}
-                  failedFiles={view.failedFiles}
-                  pathFilter={pathFilter}
-                  onClearPathFilter={() => setPathFilter({ paths: [], exclude: [] })}
-                  onAction={closeDrawer}
+              <NavSection title="검색" defaultOpen>
+                <div className="nav-search">
+                  <input className="app-input" value={classQuery} onChange={(e) => setClassQuery(e.target.value)} placeholder={`클래스 검색 (${view.classes.length})`} aria-label="클래스 검색" />
+                </div>
+                <ClassList
+                  classes={view.classes}
+                  query={classQuery}
+                  marks={view.marks}
+                  selectedClassName={selectedClassName}
+                  onSelectClass={(name) => { handleSelectClass(name); closeDrawer(); }}
                 />
+              </NavSection>
+              {(repo || directories.length > 0 || repository.opening) && (
+                <NavSection title={repo ? 'Git 비교' : '폴더'} note={summary}>
+                  <RepoPanel
+                    repository={repository}
+                    graph={graph}
+                    range={range.oids}
+                    onSelectCommit={selectCommit}
+                    directory={directory}
+                    directories={directories}
+                    onDirectoryChange={setDirectory}
+                    comparison={view.comparison}
+                    showAll={showAll}
+                    onShowAllChange={setShowAll}
+                    executorOptions={history.raw?.executors ?? []}
+                    executors={filters.executors}
+                    onExecutorsChange={(executors) => updateFilters({ executors })}
+                    failedFiles={view.failedFiles}
+                    pathFilter={pathFilter}
+                    onClearPathFilter={() => setPathFilter({ paths: [], exclude: [] })}
+                  />
+                </NavSection>
               )}
-              <ClassList
-                classes={view.classes}
-                query={classQuery}
-                marks={view.marks}
-                selectedClassName={selectedClassName}
-                onSelectClass={(name) => { handleSelectClass(name); closeDrawer(); }}
-              />
             </>
           )}
         </Sidebar>
@@ -385,20 +418,13 @@ const App = () => {
             historyPanel={repo && (
             <TimelinePanel
               commits={timelineCommits}
-              allCommits={allCommits}
-              executorOptions={history.raw?.executors ?? []}
-              filters={filters}
-              onFiltersChange={(updates) => setFilters((prev) => ({
-                ...prev,
-                ...updates,
-                // 작성자를 바꾸면 표시 기간을 처음으로 되돌린다.
-                ...(updates.executors ? { startCommit: '', endCommit: '' } : {}),
-              }))}
               showCommitIds={showCommitIds}
               onShowCommitIdsChange={setShowCommitIds}
               selection={selection}
-              onSelect={selectCommit}
               status={history.status}
+              lanes={lanes}
+              names={branchNames}
+              parents={parentsOf}
             />
             )}
           />

@@ -5,8 +5,9 @@ import DiagramDisplay from './diagram/DiagramDisplay';
 import { useMobile } from '../../hooks/useMobile';
 import DiagramEditorPanel from './diagram/DiagramEditorPanel';
 import ClassDetailView from './details/ClassDetailView';
+import SourceView from './source/SourceView';
 import Modal from '../../components/Modal';
-import { toMermaid } from '@notation/core';
+import { getExtension, toMermaid } from '@notation/core';
 
 const PANEL_TYPES = {
   source: { title: '소스' },
@@ -68,58 +69,14 @@ const renderPanelTabLabel = (item, isActive) => (
   </span>
 );
 
-const searchDropdownStyle = {
-  width: '100%',
-  backgroundColor: 'var(--panel-bg)',
-  border: '1px solid var(--panel-border)',
-  boxShadow: '0 16px 32px rgba(15, 23, 42, 0.08)',
-  maxHeight: '220px',
-  overflowY: 'auto',
-  borderRadius: 'var(--control-radius)',
-};
-
-const SourcePanel = ({ selectedClass }) => {
-  const [sourceQuery, setSourceQuery] = useState('');
-  const sourceText = selectedClass?.fileContent || '';
-  const matchedLines = sourceQuery
-    ? sourceText
-        .split(/\r?\n/)
-        .map((line, index) => ({ line, index }))
-        .filter(({ line }) => line.toLowerCase().includes(sourceQuery.toLowerCase()))
-    : [];
-
-  if (!selectedClass) {
-    return (
-      <div className="analysis-panel-shell">
-        <div style={{ color: 'var(--panel-muted)', fontSize: '0.9rem' }}>클래스 목록이나 다이어그램에서 클래스를 선택하세요.</div>
-      </div>
-    );
-  }
-
-  return (
+const SourcePanel = ({ selectedClass, extension }) => (selectedClass
+  // 클래스가 바뀌면 찾던 것을 비운다.
+  ? <div className="analysis-panel-shell flush"><SourceView key={selectedClass.name} text={selectedClass.fileContent || '// No content available'} extension={selectedClass.filePath ? getExtension(selectedClass.filePath) : extension} /></div>
+  : (
     <div className="analysis-panel-shell">
-      <div className="analysis-panel-stack" style={{ position: 'relative' }}>
-        <input className="app-input" value={sourceQuery} onChange={(e) => setSourceQuery(e.target.value)} placeholder="원본 코드 검색" />
-        <div style={{ background: 'var(--panel-code-bg)', borderRadius: 'var(--control-radius)', border: '1px solid var(--panel-border)', overflow: 'hidden', minHeight: 0, flex: sourceQuery ? '0 0 auto' : '1 1 auto', display: 'flex', flexDirection: 'column' }}>
-          <pre style={{ margin: 0, padding: 14, color: 'var(--panel-text)', fontSize: '0.85rem', fontFamily: 'monospace', overflow: 'auto', lineHeight: '1.6', flex: 1, minHeight: 0, textAlign: 'left' }}>
-            {sourceText || '// No content available'}
-          </pre>
-        </div>
-        {sourceQuery && (
-          <div style={searchDropdownStyle}>
-            <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--panel-border)', fontSize: '0.75rem', fontWeight: 700, color: 'var(--panel-muted)' }}>검색 결과 {matchedLines.length}개</div>
-            {matchedLines.length > 0 ? matchedLines.map(({ line, index }) => (
-              <div key={index} style={{ padding: '12px', borderBottom: '1px solid var(--panel-border)', fontFamily: 'monospace', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--panel-text)' }}>
-                <span style={{ color: 'var(--panel-muted)', marginRight: 8 }}>{index + 1}</span>
-                {line}
-              </div>
-            )) : <div style={{ padding: 12, color: 'var(--panel-muted)', fontSize: '0.85rem' }}>일치하는 코드가 없습니다.</div>}
-          </div>
-        )}
-      </div>
+      <div style={{ color: 'var(--panel-muted)', fontSize: '0.9rem' }}>클래스 목록이나 다이어그램에서 클래스를 선택하세요.</div>
     </div>
-  );
-};
+  ));
 
 const KIND_LABELS = { type: '종류', field: '필드', method: '메서드', parent: '상속', interface: '구현', association: '관계' };
 
@@ -172,7 +129,7 @@ const AnalysisPanelWorkspace = (props) => {
     if (item.type === 'history') {
       return historyPanel ?? <div className="analysis-panel-shell"><div style={{ color: 'var(--panel-muted)', fontSize: '0.9rem' }}>Git 저장소를 열면 커밋 기록이 표시됩니다.</div></div>;
     }
-    if (item.type === 'source') return <SourcePanel selectedClass={selectedClass} />;
+    if (item.type === 'source') return <SourcePanel selectedClass={selectedClass} extension={extension} />;
     if (item.type === 'details') {
       const mark = marks?.get(selectedClassName);
       return (

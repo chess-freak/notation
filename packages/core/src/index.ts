@@ -8,6 +8,8 @@ export { compareSnapshots } from './compare.ts';
 export type { ClassChange, Change, Comparison } from './compare.ts';
 export { createPathFilter } from './pathFilter.ts';
 export type { PathPatterns } from './pathFilter.ts';
+export { splitMoves } from './moves.ts';
+export type { Move } from './moves.ts';
 export { toDiffDiagram } from './diffDiagram.ts';
 export type { DiffMark } from './diffDiagram.ts';
 export { LANGUAGE_CONFIG } from './languages.ts';

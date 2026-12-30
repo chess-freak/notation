@@ -1,6 +1,7 @@
 import { Buffer } from 'buffer';
 import git, { type WalkerEntry } from 'isomorphic-git';
 import { diffLineCounts } from './lineDiff';
+import { findRenames, type FileContent } from './renames';
 import { createLocalGitFs, type VirtualFileSystem } from './gitFs';
 import { getCommitExecutor } from './repository';
 
@@ -25,6 +26,8 @@ export interface GitHistoryCommitPoint {
   date: string;
   added: number;
   deleted: number;
+  /** 파일을 옮기면서 그대로 남은 줄. 추가·삭제에는 넣지 않는다. */
+  moved: number;
   cumulative: number;
 }
 
@@ -40,6 +43,9 @@ export interface GitHistoryFileChange {
   path: string;
   added: number;
   deleted: number;
+  /** 옮긴 파일의 옛 경로와, 옮기면서 그대로 남은 줄 수 */
+  from?: string;
+  moved?: number;
 }
 
 export interface GitHistoryRawCommit {
@@ -149,12 +155,17 @@ export class GitHistoryAnalyzer {
       .slice(Math.min(boundedStart, boundedEnd), Math.max(boundedStart, boundedEnd) + 1)
       .filter((commit) => executorSet.size === 0 || executorSet.has(commit.executor))
       .map((commit) => {
-        const stat = commit.files
-          .filter((file) => isUnderDirectory(file.path, filters.directory))
-          .reduce((sum, file) => ({
-            added: sum.added + file.added,
-            deleted: sum.deleted + file.deleted,
-          }), { added: 0, deleted: 0 });
+        const stat = commit.files.reduce((sum, file) => {
+          const here = isUnderDirectory(file.path, filters.directory);
+          const there = file.from === undefined ? here : isUnderDirectory(file.from, filters.directory);
+          const moved = file.moved ?? 0;
+          // 폴더 안팎으로 옮긴 줄은 그 폴더에서 보면 추가나 삭제다.
+          return {
+            added: sum.added + (here ? file.added + (there ? 0 : moved) : 0),
+            deleted: sum.deleted + (there ? file.deleted + (here ? 0 : moved) : 0),
+            moved: sum.moved + (here && there ? moved : 0),
+          };
+        }, { added: 0, deleted: 0, moved: 0 });
         cumulative += stat.added - stat.deleted;
         return {
           oid: commit.oid,
@@ -164,6 +175,7 @@ export class GitHistoryAnalyzer {
           date: commit.date,
           added: stat.added,
           deleted: stat.deleted,
+          moved: stat.moved,
           cumulative,
         };
       });
@@ -182,14 +194,14 @@ export class GitHistoryAnalyzer {
     location: { dir: string; gitdir?: string },
     filters: GitHistoryFilters,
     onProgress?: (message: string) => void,
-    /** `ref` 는 분석을 시작할 커밋, `shouldStop` 은 필요 없어진 분석을 멈춘다. */
-    { ref, shouldStop }: { ref?: string; shouldStop?: () => boolean } = {},
+    /** `refs` 는 분석을 시작할 커밋들, `shouldStop` 은 필요 없어진 분석을 멈춘다. */
+    { refs, shouldStop }: { refs?: string[]; shouldStop?: () => boolean } = {},
   ): Promise<GitHistoryAnalysisResult> {
     // 압축된 객체를 커밋마다 다시 읽지 않도록 공유한다.
     const cache = {};
     const branches = await git.listBranches({ fs, ...location }).catch(() => []);
     const branch = filters.branch || 'HEAD';
-    const logs = await git.log({ fs, ...location, cache, ref: ref ?? branch, depth: 10000 });
+    const logs = (await Promise.all((refs ?? [branch]).map((ref) => git.log({ fs, ...location, cache, ref, depth: 10000 })))).flat();
     // isomorphic-git 은 갈라졌다 합쳐진 조상 커밋을 두 번 돌려줄 수 있다.
     const uniqueLogs = [...new Map(logs.map((entry) => [entry.oid, entry])).values()];
     const newestFirst = uniqueLogs.map((entry) => ({ ...entry.commit, oid: entry.oid }));
@@ -214,6 +226,8 @@ export class GitHistoryAnalyzer {
       onProgress?.(`${index + 1}/${oldestFirst.length} ${oid.slice(0, 7)} 분석 중`);
       const parent = commit.parent[0];
       const files: GitHistoryFileChange[] = [];
+      const removed: FileContent[] = [];
+      const added: FileContent[] = [];
 
       // 병합 커밋의 변경은 합쳐진 브랜치의 커밋에서 이미 셌다.
       if (commit.parent.length < 2) {
@@ -235,10 +249,12 @@ export class GitHistoryAnalyzer {
             addDirectoryOptions(directories, filepath);
             const beforeType = beforeEntry ? await beforeEntry.type() : null;
             const afterType = afterEntry ? await afterEntry.type() : null;
-            const stat = diffLineCounts(
-              await readEntryText(beforeEntry, beforeType),
-              await readEntryText(afterEntry, afterType),
-            );
+            const before = await readEntryText(beforeEntry, beforeType);
+            const after = await readEntryText(afterEntry, afterType);
+            // 지우거나 더한 파일은 옮긴 것인지 다 모은 뒤에 정한다.
+            if (before && !afterEntry) removed.push({ path: filepath, oid: beforeOid!, text: before });
+            else if (after && !beforeEntry) added.push({ path: filepath, oid: afterOid!, text: after });
+            const stat = diffLineCounts(before, after);
             // 폴더 필터는 나중에 바꿀 수 있으므로 applyFilters 에서만 적용한다.
             if (stat.added > 0 || stat.deleted > 0) {
               files.push({ path: filepath, added: stat.added, deleted: stat.deleted });
@@ -246,6 +262,14 @@ export class GitHistoryAnalyzer {
             return filepath;
           },
         });
+      }
+
+      const byPath = new Map(files.map((file) => [file.path, file]));
+      for (const { from, to } of findRenames(removed, added)) {
+        const stat = diffLineCounts(from.text, to.text);
+        const total = byPath.get(to.path)!.added;
+        files.splice(files.indexOf(byPath.get(from.path)!), 1);
+        Object.assign(byPath.get(to.path)!, { ...stat, from: from.path, moved: total - stat.added });
       }
 
       rawCommits.push({

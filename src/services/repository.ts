@@ -22,6 +22,10 @@ export interface CommitInfo {
   date: string;
   /** 첫 번째 부모. 받아 오지 않은 커밋이면 없다. */
   parent?: string;
+  /** 받아 온 부모 전부 */
+  parents: string[];
+  /** 커밋한 시각(초). 여러 브랜치의 커밋을 합쳐 늘어놓는 데 쓴다. */
+  time: number;
 }
 
 export interface Sources {
@@ -72,6 +76,8 @@ const createRepository = (
       executor: getCommitExecutor(commit),
       date: new Date((commit.committer.timestamp || commit.author.timestamp) * 1000).toISOString().slice(0, 10),
       parent: known.has(commit.parent[0]) ? commit.parent[0] : undefined,
+      parents: commit.parent.filter((parent) => known.has(parent)),
+      time: commit.committer.timestamp || commit.author.timestamp,
     }));
   },
 

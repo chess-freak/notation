@@ -1,17 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeSnapshot, createPathFilter } from '@notation/core';
 import { cloneRepository, openLocalRepository } from '../../services/repository';
 import { GitHistoryAnalyzer } from '../../services/GitHistoryAnalyzer';
 import { readHistory, writeHistory } from '../../services/historyCache';
-import { pickSelection } from './pickSelection';
+import { nameFromFiles, nameFromUrl } from '../../services/projectName';
+import { sortCommits } from '../timeline/commitGraph';
+import { pickSlots, toSelection } from './pickSelection';
 
 const CACHED_SNAPSHOTS = 6;
 
 /** 열려 있는 저장소와 고른 커밋. 고른 커밋이 둘이면 [기준, 대상] 이다. */
-export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => {
+export const useRepository = ({ analyzer, pathFilter, initialUrl = '', onSnapshot, onError }) => {
   const [state, setState] = useState(null);
   const [opening, setOpening] = useState('');
-  const [selection, setSelection] = useState([]);
+  /** 여는 중인 저장소의 이름. 다 읽기 전에 먼저 보여 준다. */
+  const [openingName, setOpeningName] = useState(() => nameFromUrl(initialUrl));
+  /** 커밋 검색 칸 두 개의 값 */
+  const [slots, setSlots] = useState(['', '']);
   const [loaded, setLoaded] = useState(null);
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState({ raw: null, status: '' });
@@ -25,55 +30,65 @@ export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => 
     generation.current += 1;
     snapshots.current = new Map();
     setState(null);
-    setSelection([]);
+    setSlots(['', '']);
     setLoaded(null);
     setLoading(false);
     setOpening('');
+    setOpeningName('');
     setHistory({ raw: null, status: '' });
   }, []);
 
-  /** 브랜치의 커밋 목록을 읽고 볼 커밋을 정한다. */
-  const readBranch = async (repo, branch, wanted) => {
+  /** 브랜치들의 커밋을 합쳐 읽고 볼 커밋을 정한다. 커밋은 최신이 앞이다. */
+  const readBranches = async (repo, [branch, second], wanted) => {
     const head = await repo.resolve(branch);
-    const commits = await repo.log(head);
-    return { head, commits, selection: pickSelection(commits, head, wanted) };
+    // 함께 볼 브랜치가 없어졌어도 첫째 브랜치는 연다.
+    const head2 = second && second !== branch ? await repo.resolve(second).catch(() => '') : '';
+    const logs = [await repo.log(head), ...(head2 ? [await repo.log(head2)] : [])];
+    const commits = sortCommits(logs.flat()).reverse();
+    return { branch, branch2: head2 ? second : '', head, head2, commits, slots: pickSlots(commits, head, wanted) };
   };
 
   /** 성공하면 `true` */
-  const open = async (source, { branch = 'HEAD', commit, compare } = {}) => {
+  const open = async (source, { branch = 'HEAD', branch2 = '', commit, compare } = {}) => {
     generation.current += 1;
     const current = generation.current;
     setOpening('Git 저장소를 여는 중');
+    setOpeningName(typeof source === 'string' ? nameFromUrl(source) : nameFromFiles(source));
     try {
       const repo = typeof source === 'string'
         ? await cloneRepository(source, branch, (message) => current === generation.current && setOpening(message))
         : openLocalRepository(source);
-      const view = await readBranch(repo, branch, { commit, compare });
+      const view = await readBranches(repo, [branch, branch2], { commit, compare });
       const branches = await repo.branches().catch(() => []);
       if (current !== generation.current) return false;
       snapshots.current = new Map();
       setLoaded(null);
       setHistory({ raw: null, status: '' });
-      setState({ repo, branch, branches, head: view.head, commits: view.commits });
-      setSelection(view.selection);
+        const { slots: opened, ...shown } = view;
+      setState({ repo, branches, ...shown });
+      setSlots(opened);
       return true;
     } catch (error) {
       if (current === generation.current) callbacks.current.onError(`저장소를 열지 못했습니다: ${error.message}`);
       return false;
     } finally {
-      if (current === generation.current) setOpening('');
+      if (current === generation.current) {
+        setOpening('');
+        setOpeningName('');
+      }
     }
   };
 
-  const changeBranch = async (branch) => {
+  /** `names` 는 함께 볼 브랜치 하나나 둘이다. */
+  const changeBranches = async (names) => {
     const current = generation.current;
-    setOpening(`${branch} 브랜치를 여는 중`);
+    setOpening(`${names.join(', ')} 브랜치를 여는 중`);
     try {
-      const view = await readBranch(state.repo, branch);
+      const { slots: opened, ...view } = await readBranches(state.repo, names);
       if (current !== generation.current) return;
-      setState((prev) => ({ ...prev, branch, head: view.head, commits: view.commits }));
+      setState((prev) => ({ ...prev, ...view }));
       setHistory({ raw: null, status: '' });
-      setSelection(view.selection);
+        setSlots(opened);
     } catch (error) {
       callbacks.current.onError(`브랜치를 열지 못했습니다: ${error.message}`);
     } finally {
@@ -83,31 +98,36 @@ export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => 
 
   const repo = state?.repo;
   const head = state?.head;
+  const commits = state?.commits;
+  const selection = useMemo(() => toSelection(slots, commits ?? [], head), [slots, commits, head]);
+
+  // 두 브랜치의 히스토리를 함께 분석해야 갈라진 커밋 사이도 볼 수 있다.
+  const tip = [head, state?.head2].filter(Boolean).join(' ');
 
   // 구조를 먼저 보여 주고, 히스토리는 뒤에서 분석한다.
   useEffect(() => {
     if (!repo) return undefined;
-    const cached = readHistory(repo.url, head);
+    const cached = readHistory(repo.url, tip);
     if (cached) {
-      setHistory({ raw: cached, status: `${cached.rawCommits.length}개 커밋` });
+      setHistory({ tip, raw: cached, status: `${cached.rawCommits.length}개 커밋` });
       return undefined;
     }
     let stopped = false;
     const filters = { repoUrl: repo.url, executors: [], directory: '', branch: 'HEAD', startCommit: '', endCommit: '' };
     GitHistoryAnalyzer.analyzeFs(
       repo.fs, repo.location, filters,
-      (message) => !stopped && setHistory((prev) => ({ ...prev, status: message })),
-      { ref: head, shouldStop: () => stopped },
+      (message) => !stopped && setHistory({ tip, raw: null, status: message }),
+      { refs: tip.split(' '), shouldStop: () => stopped },
     )
       .then(({ rawCommits, executors, directoryOptions }) => {
         if (stopped) return;
         const raw = { rawCommits, executors, directoryOptions };
-        writeHistory(repo.url, head, raw);
-        setHistory({ raw, status: `${rawCommits.length}개 커밋` });
+        writeHistory(repo.url, tip, raw);
+        setHistory({ tip, raw, status: `${rawCommits.length}개 커밋` });
       })
-      .catch((error) => !stopped && setHistory({ raw: null, status: `히스토리 분석 실패: ${error.message}` }));
+      .catch((error) => !stopped && setHistory({ tip, raw: null, status: `히스토리 분석 실패: ${error.message}` }));
     return () => { stopped = true; };
-  }, [repo, head]);
+  }, [repo, tip]);
 
   // 고른 커밋의 구조를 분석한다. 빠르게 여러 번 고르면 마지막 것만 반영한다.
   useEffect(() => {
@@ -146,32 +166,32 @@ export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => 
     return () => { stale = true; };
   }, [repo, analyzer, selection, pathFilter]);
 
-  /** `compare` 면 지금 보는 커밋에 비교 대상을 더한다. 오래된 쪽이 기준이다. */
-  const select = useCallback((oid, compare = false) => {
-    setSelection((prev) => {
-      if (!compare || prev.length === 0) return [oid];
-      // 비교 중에 더 고르면, 먼저 고른 쪽 대신 새 커밋을 쓴다.
-      const other = prev.at(-1) === oid ? prev[0] : prev.at(-1);
-      if (other === oid) return [oid];
-      const order = (id) => state.commits.findIndex((c) => c.oid === id);
-      return [oid, other].sort((a, b) => order(b) - order(a));
-    });
+  const setSlot = useCallback((index, oid) => {
+    // 첫째 칸에 최신 커밋을 고르면 '' 로 두어, 새 커밋이 생겨도 최신을 따라간다.
+    const next = index === 0 && oid === state?.head ? '' : oid;
+    setSlots((prev) => prev.map((value, i) => (i === index ? next : value)));
   }, [state]);
 
   return {
     repo,
+    name: openingName || (repo?.name ?? ''),
     branch: state?.branch,
+    branch2: state?.branch2 ?? '',
+    head2: state?.head2 ?? '',
     branches: state?.branches ?? [],
-    commits: state?.commits ?? [],
+    commits: commits ?? [],
+    head,
+    slots,
     selection,
     /** 지금 고른 커밋의 분석이 끝난 결과 */
     loaded: loaded?.selection === selection ? loaded : null,
     loading,
     opening,
-    history,
+    // 다른 브랜치의 끝을 분석하던 결과는 보여 주지 않는다.
+    history: history.tip === tip ? history : { raw: null, status: '' },
     open,
     close,
-    changeBranch,
-    select,
+    changeBranches,
+    setSlot,
   };
 };

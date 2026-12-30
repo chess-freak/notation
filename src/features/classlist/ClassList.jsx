@@ -1,13 +1,13 @@
 import './classList.css';
 
-const MARK_SYMBOLS = { added: '+', removed: '−', changed: '~' };
-const MARK_LABELS = { added: '추가', removed: '삭제', changed: '변경' };
+const MARK_SYMBOLS = { added: '+', removed: '−', changed: '~', previous: '←', lost: '!' };
+const MARK_LABELS = { added: '추가', removed: '삭제', changed: '변경', previous: '옮김', lost: '구현→예측' };
 const TYPE_BADGES = { interface: 'I', enum: 'E', record: 'R' };
-const MARK_ORDER = { changed: 0, added: 1, removed: 2 };
+const MARK_ORDER = { lost: 0, changed: 1, added: 2, removed: 3, previous: 4 };
 
 /** 사이드바의 클래스 목록. 어느 탭을 보고 있든 여기서 고른다. */
 const ClassList = ({ classes, query, marks, selectedClassName, onSelectClass }) => {
-  const order = (cls) => MARK_ORDER[marks?.get(cls.name)] ?? 3;
+  const order = (cls) => MARK_ORDER[marks?.get(cls.name)] ?? 5;
   const shown = classes
     .filter((cls) => cls.name.toLowerCase().includes(query.toLowerCase()))
     .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));

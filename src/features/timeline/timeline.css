@@ -2,16 +2,13 @@
 .timeline-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; }
 .timeline-header .app-select { width: auto; min-width: 0; max-width: min(190px, 100%); }
 .timeline-label { display: inline-flex; align-items: center; gap: 5px; color: var(--panel-muted); font-size: 0.75rem; }
-.timeline-legend { margin-left: auto; }
+.timeline-view { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; white-space: nowrap; }
 .timeline-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-left: 4px; }
-.timeline-menu { position: relative; }
-.timeline-menu-list { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: min(320px, 80vw); max-height: 180px; overflow: auto; padding: 8px; background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: var(--control-radius); box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18); }
-.timeline-menu-list label { display: flex; align-items: center; gap: 8px; padding: 5px; font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .timeline-chart { position: relative; flex: 1; min-height: 110px; display: flex; }
 .timeline-axis { position: relative; flex: 0 0 64px; font-size: 11px; color: var(--panel-muted); }
 .timeline-axis span { position: absolute; right: 8px; transform: translateY(-50%); white-space: nowrap; }
 .timeline-plot { flex: 1; min-width: 0; overflow: hidden; }
-.timeline-plot svg { display: block; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.timeline-plot svg { display: block; user-select: none; -webkit-user-select: none; }
 .timeline-tooltip { position: absolute; top: 0; left: 0; z-index: 10; display: flex; flex-direction: column; width: 270px; max-width: 80%; box-sizing: border-box; padding: 8px 10px; font-size: 12px; line-height: 1.5; pointer-events: none; background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: var(--control-radius); box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18); }
 .timeline-tooltip > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .timeline-tooltip .muted { color: var(--panel-muted); }

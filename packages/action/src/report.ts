@@ -1,8 +1,8 @@
 // 비교 결과를 GitHub 마크다운으로 만든다. PR 댓글은 요약, Job Summary 는 전체 내용이다.
 // 클래스와 파일 이름은 외부 입력이다.
 import {
-  toDiffDiagram, toMermaid,
-  type Change, type ClassChange, type ClassInfo, type Comparison, type Snapshot,
+  splitMoves, toDiffDiagram, toMermaid,
+  type Change, type ClassChange, type ClassInfo, type Comparison, type Snapshot, type Move,
 } from '@notation/core';
 
 const MAX_ITEMS = 500;
@@ -39,37 +39,19 @@ const details = (summary: string, content: string) =>
 const limit = <T>(items: T[], max: number) => ({ shown: items.slice(0, max), rest: Math.max(0, items.length - max) });
 const restNote = (rest: number) => (rest ? [`… 외 ${rest}개`] : []);
 
-/* 옮긴 클래스 */
-
-interface Move {
-  from: ClassInfo;
-  to: ClassInfo;
-}
-
-const shapeOf = ({ scope, name, type, fields, methods }: ClassInfo) => JSON.stringify([
-  scope || name,
-  type,
-  fields.map((f) => `${f.visibility} ${f.name} ${f.type}`).sort(),
-  methods.map((m) => `${m.visibility} ${m.name} ${(m.params ?? []).join(',')} ${m.type}`).sort(),
-]);
-
-/**
- * 이름과 멤버가 그대로인 삭제와 추가는 파일만 옮긴 것으로 묶어 보여 준다.
- * 비교 결과는 그대로이며 보여 주는 방법만 다르다.
- */
-const splitMoves = (comparison: Comparison) => {
-  const added = [...comparison.added];
-  const moved: Move[] = [];
-  const removed = comparison.removed.filter((from) => {
-    const index = added.findIndex((to) => shapeOf(to) === shapeOf(from));
-    if (index < 0) return true;
-    moved.push({ from, to: added.splice(index, 1)[0] });
-    return false;
-  });
-  return { rest: { ...comparison, added, removed }, moved };
-};
-
 /* 본문 */
+
+/** 옮기면서 고친 클래스는 무엇이 바뀌었는지 보이도록 '변경'에 넣고, 파일만 옮긴 것만 '이동'에 둔다. */
+const arrange = (comparison: Comparison) => {
+  const { rest, moved } = splitMoves(comparison);
+  const edited = moved
+    .filter((move) => move.changes.length > 0)
+    .map(({ from, to, changes }) => ({ before: from, after: to, changes }));
+  return {
+    rest: { ...rest, changed: [...rest.changed, ...edited] },
+    moved: moved.filter((move) => move.changes.length === 0),
+  };
+};
 
 /** `public` 은 기본값이라 생략해 줄을 줄인다. */
 const short = (text: string) => truncate(text.replace(/^public /, ''));
@@ -83,8 +65,8 @@ const changedSection = (changed: ClassChange[], max: number) => {
   const { shown, rest } = limit(changed, max);
   return [
     '### 변경',
-    ...shown.map(({ after, changes }) =>
-      `**${code(after.name)}** ${code(after.filePath ?? '')}\n\n${codeBlock('diff', changes.flatMap(changeLines))}`),
+    ...shown.map(({ before, after, changes }) =>
+      `**${code(after.name)}** ${before.filePath === after.filePath ? '' : `${code(before.filePath ?? '')} → `}${code(after.filePath ?? '')}\n\n${codeBlock('diff', changes.flatMap(changeLines))}`),
     ...restNote(rest),
   ];
 };
@@ -127,7 +109,7 @@ const render = (
   maxClasses: number,
   { diagram, maxItems }: { diagram: boolean; maxItems: number },
 ): string => {
-  const { rest, moved } = splitMoves(comparison);
+  const { rest, moved } = arrange(comparison);
   const { added, removed, changed, failedFiles } = rest;
   const sections = ['## notation 구조 변화'];
   const summary = countLine(rest, moved);
@@ -186,7 +168,7 @@ const countLine = (rest: Comparison, moved: Move[]) =>
 
 /** 무엇이 바뀌었는지만 알리고, 자세한 내용은 링크로 넘긴다. */
 export const renderSummary = (comparison: Comparison, { detailUrl }: { detailUrl?: string }): string => {
-  const { rest, moved } = splitMoves(comparison);
+  const { rest, moved } = arrange(comparison);
   const names = (title: string, classes: ClassInfo[]) => {
     if (!classes.length) return [];
     const { shown, rest: hidden } = limit(classes, MAX_NAMES);
