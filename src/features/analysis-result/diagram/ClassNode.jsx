@@ -1,0 +1,23 @@
+import { memo } from 'react';
+import { Handle, Position } from '@xyflow/react';
+
+const Rows = ({ rows }) => rows.length > 0 && (
+  <ul>
+    {rows.map((row, i) => <li key={i} title={row}>{row}</li>)}
+  </ul>
+);
+
+const ClassNode = ({ data, selected }) => (
+  <div className={`class-box${data.isExternal ? ' external' : ''}${selected ? ' selected' : ''}`}>
+    <Handle type="target" position={Position.Top} />
+    <header title={data.id}>
+      {data.isInterface && <em>«I» </em>}
+      {data.id}
+    </header>
+    <Rows rows={data.fields} />
+    <Rows rows={data.methods} />
+    <Handle type="source" position={Position.Bottom} />
+  </div>
+);
+
+export default memo(ClassNode);

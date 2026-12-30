@@ -42,14 +42,10 @@ const App = () => {
     setExtension,
     layoutDir,
     setLayoutDir,
-    maxTextSize,
-    setMaxTextSize,
     gitUrl,
     setGitUrl,
     activeTab,
     setActiveTab,
-    showText,
-    setShowText,
     showAnalysisModal,
     setShowAnalysisModal,
     showExportModal,
@@ -221,10 +217,6 @@ const App = () => {
               extension={extension}
               layoutDir={layoutDir}
               setLayoutDir={setLayoutDir}
-              showText={showText}
-              setShowText={setShowText}
-              maxTextSize={maxTextSize}
-              setMaxTextSize={setMaxTextSize}
               onOpenExport={() => setShowExportModal(true)}
             />
           )}

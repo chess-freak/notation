@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GenericPanelLayout } from '@underhand-lab/panel-layout';
 import '@underhand-lab/panel-layout/style.css';
-import MermaidDiagramDisplay from './diagram/DiagramDisplay';
+import DiagramDisplay from './diagram/DiagramDisplay';
 import DiagramEditorPanel from './diagram/DiagramEditorPanel';
 import ClassSearch from './source/ClassSearch';
 import ClassDetailView from './details/ClassDetailView';
@@ -128,9 +128,9 @@ const SourcePanel = ({ selectedClass, classes, onSelectClass }) => {
 };
 
 const AnalysisPanelWorkspace = (props) => {
-  const { panels, setPanels, currentClasses, selectedClassName, handleSelectClass, handleGoBack, navigationHistory, handleUpdateClass, extension, layoutDir, setLayoutDir, showText, setShowText, maxTextSize, setMaxTextSize, onOpenExport } = props;
+  const { panels, setPanels, currentClasses, selectedClassName, handleSelectClass, handleGoBack, navigationHistory, handleUpdateClass, extension, layoutDir, setLayoutDir, onOpenExport } = props;
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const [diagramScript, setDiagramScript] = useState('');
+  const [previewScript, setPreviewScript] = useState('');
   const [diagramDraft, setDiagramDraft] = useState('');
   const layoutRef = useRef(null);
   const addPanel = (type) => {
@@ -144,10 +144,10 @@ const AnalysisPanelWorkspace = (props) => {
   useEffect(() => {
     if (currentClasses.length > 0) {
       const script = toMermaid(currentClasses, layoutDir);
-      setDiagramScript(script);
+      setPreviewScript(script);
       setDiagramDraft(script);
     } else {
-      setDiagramScript('');
+      setPreviewScript('');
       setDiagramDraft('');
     }
   }, [currentClasses, layoutDir]);
@@ -156,8 +156,8 @@ const AnalysisPanelWorkspace = (props) => {
     if (item.type === 'source') return <SourcePanel selectedClass={selectedClass} classes={currentClasses} onSelectClass={handleSelectClass} />;
     if (item.type === 'search') return <div className="analysis-panel-shell"><ClassSearch classes={currentClasses} onSelectClass={handleSelectClass} /></div>;
     if (item.type === 'details') return <div className="analysis-panel-shell"><div style={{ marginBottom: 'var(--panel-gap)', flexShrink: 0 }}><ClassSearch classes={currentClasses} onSelectClass={handleSelectClass} /></div><div style={{ flex: 1, minHeight: 0, display: 'flex' }}><ClassDetailView classInfo={selectedClass} onSelectClass={handleSelectClass} extension={extension} onBack={handleGoBack} hasHistory={navigationHistory.length > 0} onUpdate={handleUpdateClass} allClassNames={currentClasses.map((c) => c.name)} /></div></div>;
-    if (item.type === 'diagram') return <div className="analysis-panel-shell flush"><div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}><MermaidDiagramDisplay mermaidScript={diagramScript} selectedClassName={selectedClassName} maxTextSize={maxTextSize} setMaxTextSize={setMaxTextSize} onOpenExport={onOpenExport} isRendering={false} setIsRendering={() => {}} layoutDir={layoutDir} setLayoutDir={setLayoutDir} /></div></div>;
-    if (item.type === 'diagramEditor') return <DiagramEditorPanel value={diagramDraft} onChange={setDiagramDraft} onApply={() => setDiagramScript(diagramDraft)} />;
+    if (item.type === 'diagram') return <div className="analysis-panel-shell flush"><div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}><DiagramDisplay classes={currentClasses} selectedClassName={selectedClassName} onSelectClass={handleSelectClass} onOpenExport={onOpenExport} layoutDir={layoutDir} setLayoutDir={setLayoutDir} /></div></div>;
+    if (item.type === 'diagramEditor') return <DiagramEditorPanel value={diagramDraft} onChange={setDiagramDraft} onApply={() => setPreviewScript(diagramDraft)} previewScript={previewScript} />;
     return null;
   };
 

@@ -13,7 +13,7 @@ Notation은 소스 코드를 분석해 클래스 구조와 관계를 시각화�
 - 원격 Git 저장소 분석
 - 패널 기반 분석 결과 화면
 - 소스 코드 보기, 클래스 상세 보기, 클래스 다이어그램 보기
-- 다이어그램 편집 패널 추가 및 Mermaid 텍스트 수정
+- 다이어그램 편집 패널에서 Mermaid 텍스트 수정 및 미리보기
 - 다이어그램 확대, 축소, 리셋, 맞춤
 - 라이트 모드와 다크 모드 전환
 - Mermaid, PlantUML, Graphviz DOT, PNG 내보내기
@@ -24,7 +24,7 @@ Notation은 소스 코드를 분석해 클래스 구조와 관계를 시각화�
 
 - `소스`: 선택한 클래스의 원본 코드와 코드 검색 결과를 확인합니다.
 - `상세`: 클래스의 필드, 메서드, 상속, 구현, 연관 관계를 확인하고 일부 정보를 편집합니다.
-- `다이어그램`: Mermaid 기반 클래스 다이어그램을 렌더링합니다.
+- `다이어그램`: React Flow 로 클래스 다이어그램을 그리고 ELK 로 자동 배치합니다.
 
 상단의 `+` 버튼을 사용하면 패널을 추가할 수 있습니다.
 
@@ -84,9 +84,9 @@ Notation은 소스 코드를 분석해 클래스 구조와 관계를 시각화�
 - Vite
 - React
 - `web-tree-sitter`
-- Mermaid
+- React Flow (`@xyflow/react`), ELK (`elkjs`)
+- Mermaid (편집 패널 미리보기, `.mmd` 내보내기)
 - `react-resizable-panels`
-- `react-zoom-pan-pinch`
 - `isomorphic-git`
 - JSZip
 

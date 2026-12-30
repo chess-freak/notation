@@ -12,15 +12,16 @@
   },
   "dependencies": {
     "@underhand-lab/panel-layout": "https://github.com/underhand-lab/panel-layout/releases/download/v0.1.1/underhand-lab-panel-layout-0.1.1.tgz",
+    "@xyflow/react": "^13.1.0",
     "buffer": "^6.0.3",
     "crypto-browserify": "^3.12.1",
+    "elkjs": "^0.12.2",
     "isomorphic-git": "^1.37.5",
     "jszip": "^3.10.1",
     "mermaid": "^11.4.1",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "react-resizable-panels": "^4.28.2",
-    "react-zoom-pan-pinch": "^4.0.3",
     "stream-browserify": "^3.0.0",
     "web-tree-sitter": "^0.26.8"
   },

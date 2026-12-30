@@ -13,7 +13,6 @@ const getInitialActiveTab = () => {
 export const useAppUiState = () => {
   const [extension, setExtension] = useState('js');
   const [layoutDir, setLayoutDir] = useState('TB');
-  const [maxTextSize, setMaxTextSize] = useState(50000);
   const [gitUrl, setGitUrl] = useState(getInitialGitUrl);
   const [activeTab, setActiveTab] = useState(getInitialActiveTab);
   const [showText, setShowText] = useState(false);
@@ -25,8 +24,6 @@ export const useAppUiState = () => {
     setExtension,
     layoutDir,
     setLayoutDir,
-    maxTextSize,
-    setMaxTextSize,
     gitUrl,
     setGitUrl,
     activeTab,
