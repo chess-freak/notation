@@ -1,1 +1,0 @@
-Details panel feature area.

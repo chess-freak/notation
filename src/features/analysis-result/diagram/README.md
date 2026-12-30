@@ -1,1 +1,0 @@
-Diagram panel feature area.
