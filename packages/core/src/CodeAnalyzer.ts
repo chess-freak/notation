@@ -54,9 +54,14 @@ export class CodeAnalyzer {
     return extractClassMetadata(this.parser, lang, config, sourceCode);
   }
 
-  analyze(sourceCode: string, ext: string = 'js', projectClassMetadata: Map<string, string> = new Map()): ClassInfo[] {
+  analyze(
+    sourceCode: string,
+    ext: string = 'js',
+    projectClassMetadata: Map<string, string> = new Map(),
+    onFailure?: () => void,
+  ): ClassInfo[] {
     const config = LANGUAGE_CONFIG[ext] || LANGUAGE_CONFIG.js;
     const lang = this.loadedLanguages.get(config.name);
-    return analyzeSourceCode(this.parser, lang, config, sourceCode, ext, projectClassMetadata);
+    return analyzeSourceCode(this.parser, lang, config, sourceCode, ext, projectClassMetadata, onFailure);
   }
 }

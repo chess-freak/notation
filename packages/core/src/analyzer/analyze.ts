@@ -25,6 +25,15 @@ const CLASS_KINDS: Record<string, ClassInfo['type']> = {
   record_declaration: 'record',
 };
 
+/**
+ * 구조를 잘못 읽었을 수 있는 문법 오류가 있는지 본다. JSX 안의 오류는 제외한다.
+ * 문법이 `<h4>A & B</h4>` 같은 올바른 글자를 오류로 읽으며, 화면 내용은 클래스 구조와 관계없다.
+ */
+const hasStructuralError = (node: TreeSitterNodeLike): boolean => {
+  if (!node.hasError || node.type === 'jsx_element' || node.type === 'jsx_fragment') return false;
+  return Boolean(node.isError || node.isMissing) || node.children.some(hasStructuralError);
+};
+
 const getAssignmentFieldInfo = (node: TreeSitterNodeLike) => {
   if (node.type !== 'assignment_expression') return null;
   const leftNode = node.childForFieldName('left');
@@ -79,9 +88,15 @@ export const analyzeSourceCode = (
   config: LanguageConfig,
   sourceCode: string,
   ext: string = 'js',
-  projectClassMetadata: Map<string, string> = new Map()
+  projectClassMetadata: Map<string, string> = new Map(),
+  /** 파일을 온전히 읽지 못했을 때 부른다. 읽은 만큼의 결과는 그대로 돌려준다. */
+  onFailure?: () => void
 ): ClassInfo[] => {
-  if (!parser || !lang || !sourceCode) return [];
+  if (!sourceCode) return [];
+  if (!parser || !lang) {
+    onFailure?.();
+    return [];
+  }
 
   let tree: ReturnType<Parser['parse']> = null;
   try {
@@ -181,10 +196,15 @@ export const analyzeSourceCode = (
       for (let i = 0; i < node.childCount; i++) traverse(node.child(i), scope);
     };
 
-    if (tree == null) return [];
+    if (tree == null) {
+      onFailure?.();
+      return [];
+    }
+    if (hasStructuralError(tree.rootNode)) onFailure?.();
     traverse(tree.rootNode);
     return classes;
   } catch (err) {
+    onFailure?.();
     console.error(`Analysis aborted for a file with extension .${ext}:`, err);
     return [];
   } finally {

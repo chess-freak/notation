@@ -2,8 +2,10 @@
 // Node 가 빌드 없이 읽을 수 있도록 import 경로에는 확장자를 적는다.
 export { CodeAnalyzer } from './CodeAnalyzer.ts';
 export type { ClassInfo, MemberInfo, AssociationInfo, CodeAnalyzerOptions } from './CodeAnalyzer.ts';
-export { analyzeProject } from './analyzeProject.ts';
-export type { SourceFile } from './analyzeProject.ts';
+export { analyzeProject, analyzeSnapshot } from './analyzeProject.ts';
+export type { SourceFile, Snapshot } from './analyzeProject.ts';
+export { compareSnapshots } from './compare.ts';
+export type { ClassChange, Change, Comparison } from './compare.ts';
 export { LANGUAGE_CONFIG } from './languages.ts';
 export { getExtension, isIgnoredPath, isSupportedPath, MAX_FILE_SIZE } from './files.ts';
 export { refineClasses } from './refineClasses.js';
