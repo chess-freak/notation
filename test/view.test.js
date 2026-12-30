@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { analyzeSnapshot, CodeAnalyzer } from '@notation/core';
+import { analyzeSnapshot, CodeAnalyzer, createPathFilter } from '@notation/core';
 import { buildComparisonView, filterByDirectory, listDirectories } from '../src/features/view/buildView';
 import { COLLAPSE_AT, MAX_WIDTH, MIN_WIDTH, resizeSidebar } from '../src/features/sidebar/sidebarSize';
 import { nameFromFolder, nameFromUrl, nameFromZip } from '../src/services/projectName';
@@ -96,6 +96,22 @@ describe('공유 주소', () => {
 
   it('토큰이 든 URL 은 남기지 않는다', () => {
     expect(writeViewParams('https://x.test/', { ...view, repoUrl: 'https://user:pw@github.com/o/r' })).toBe('/');
+  });
+});
+
+describe('경로 필터', () => {
+  it('Action 과 같은 glob 으로 고른다', () => {
+    const selected = createPathFilter({ paths: ['src/**'], exclude: ['**/*.test.js'] });
+    expect(['src/a.js', 'src/b/c.js', 'src/a.test.js', 'lib/a.js'].filter(selected)).toEqual(['src/a.js', 'src/b/c.js']);
+    expect(createPathFilter({ paths: [], exclude: [] })('lib/a.js')).toBe(true);
+  });
+
+  it('주소에 남겨 다시 연다', () => {
+    const written = writeViewParams('https://x.test/', {
+      repoUrl: 'https://github.com/o/r', branch: 'HEAD', directory: '', executors: [], startCommit: '', endCommit: '',
+      showCommitIds: true, commit: '', compare: '', paths: [], exclude: ['test/**', 'docs/**'],
+    });
+    expect(readViewParams(written.slice(written.indexOf('?'))).exclude).toEqual(['test/**', 'docs/**']);
   });
 });
 

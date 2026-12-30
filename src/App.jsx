@@ -78,6 +78,7 @@ const App = () => {
   });
 
   const [directory, setDirectory] = useState(initialView.directory);
+  const [pathFilter, setPathFilter] = useState({ paths: initialView.paths, exclude: initialView.exclude });
   const [filters, setFilters] = useState({
     executors: initialView.executors,
     startCommit: initialView.startCommit,
@@ -92,6 +93,7 @@ const App = () => {
 
   const repository = useRepository({
     analyzer,
+    pathFilter,
     onSnapshot: (snapshot) => {
       setCurrentClasses(snapshot.classes);
       setStaticFailed(snapshot.failedFiles);
@@ -167,6 +169,7 @@ const App = () => {
     setFilters({ executors: [], startCommit: '', endCommit: '' });
     setShowAll(false);
     setAdding(false);
+    setPathFilter({ paths: [], exclude: [] });
   };
 
   const openRepository = async (source, options) => {
@@ -225,8 +228,9 @@ const App = () => {
       showCommitIds,
       commit: selection.at(-1),
       compare: comparing ? selection[0] : '',
+      ...pathFilter,
     }));
-  }, [repo, repository.branch, directory, filters, showCommitIds, selection, comparing]);
+  }, [repo, repository.branch, directory, filters, showCommitIds, selection, comparing, pathFilter]);
 
   useAnalyzerBootstrap({ analyzer, setAnalyzer, extension, activeTab });
 
@@ -321,6 +325,8 @@ const App = () => {
                   adding={adding}
                   onAddingChange={setAdding}
                   failedFiles={view.failedFiles}
+                  pathFilter={pathFilter}
+                  onClearPathFilter={() => setPathFilter({ paths: [], exclude: [] })}
                   onAction={closeDrawer}
                 />
               )}
