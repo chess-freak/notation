@@ -37,7 +37,7 @@ const readSnapshot = async (analyzer: CodeAnalyzer, cwd: string, commit: string)
 
 const escapeCommand = (message: string) => message.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 const annotate = (level: 'notice' | 'warning', message: string) =>
-  console.log(`::${level} title=Notation::${escapeCommand(message)}`);
+  console.log(`::${level} title=notation::${escapeCommand(message)}`);
 
 /** 전체 내용이 있는 Job Summary 는 실행 결과 화면에 있다. */
 const runUrl = () => {

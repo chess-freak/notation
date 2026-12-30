@@ -2,7 +2,7 @@ import React from 'react';
 
 const ClassDetailRelations = ({
   data, isEditing, onUpdate, allClassNames, extension,
-  itemBaseStyle, inputBaseStyle, addBtnStyle, removeBtnStyle, renderLink
+  itemBaseStyle, addBtnStyle, removeBtnStyle, renderLink
 }) => {
 
   const handleRelationItemChange = (type, index, value) => {
@@ -75,7 +75,7 @@ const ClassDetailRelations = ({
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
               {data.parents.map((p, i) => (
                 <div key={i} style={{ display: 'flex', gap: '2px', alignItems: 'center' }}>
-                  <input value={p} onChange={e => handleRelationItemChange('parents', i, e.target.value)} style={{ ...inputBaseStyle, width: '80px' }} />
+                  <input value={p} onChange={e => handleRelationItemChange('parents', i, e.target.value)} className="app-input" style={{ width: '80px' }} />
                   <button onClick={() => removeParent(i)} style={removeBtnStyle}>×</button>
                 </div>
               ))}
@@ -95,7 +95,7 @@ const ClassDetailRelations = ({
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
               {data.implements.map((p, i) => (
                 <div key={i} style={{ display: 'flex', gap: '2px', alignItems: 'center' }}>
-                  <input value={p} onChange={e => handleRelationItemChange('implements', i, e.target.value)} style={{ ...inputBaseStyle, width: '80px' }} />
+                  <input value={p} onChange={e => handleRelationItemChange('implements', i, e.target.value)} className="app-input" style={{ width: '80px' }} />
                   <button onClick={() => removeImplement(i)} style={removeBtnStyle}>×</button>
                 </div>
               ))}
@@ -113,8 +113,8 @@ const ClassDetailRelations = ({
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
               {data.associations.map((a, i) => a.relationType === 'association' && (
                 <div key={i} style={{ display: 'flex', gap: '2px', alignItems: 'center' }}>
-                  <input value={a.target} onChange={e => handleAssocChange(i, 'target', e.target.value)} placeholder="클래스" style={{ ...inputBaseStyle, width: '80px' }} />
-                  <input value={a.label || ''} onChange={e => handleAssocChange(i, 'label', e.target.value)} placeholder="역할" style={{ ...inputBaseStyle, width: '60px' }} />
+                  <input value={a.target} onChange={e => handleAssocChange(i, 'target', e.target.value)} placeholder="클래스" className="app-input" style={{ width: '80px' }} />
+                  <input value={a.label || ''} onChange={e => handleAssocChange(i, 'label', e.target.value)} placeholder="역할" className="app-input" style={{ width: '60px' }} />
                   <button onClick={() => removeAssociation(i)} style={removeBtnStyle}>×</button>
                 </div>
               ))}
@@ -144,8 +144,8 @@ const ClassDetailRelations = ({
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
               {data.associations.map((a, i) => a.relationType === 'composition' && (
                 <div key={i} style={{ display: 'flex', gap: '2px', alignItems: 'center' }}>
-                  <input value={a.target} onChange={e => handleAssocChange(i, 'target', e.target.value)} placeholder="클래스" style={{ ...inputBaseStyle, width: '80px' }} />
-                  <input value={a.label || ''} onChange={e => handleAssocChange(i, 'label', e.target.value)} placeholder="역할" style={{ ...inputBaseStyle, width: '60px' }} />
+                  <input value={a.target} onChange={e => handleAssocChange(i, 'target', e.target.value)} placeholder="클래스" className="app-input" style={{ width: '80px' }} />
+                  <input value={a.label || ''} onChange={e => handleAssocChange(i, 'label', e.target.value)} placeholder="역할" className="app-input" style={{ width: '60px' }} />
                   <button onClick={() => removeAssociation(i)} style={removeBtnStyle}>×</button>
                 </div>
               ))}

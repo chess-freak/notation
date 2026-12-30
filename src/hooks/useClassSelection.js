@@ -34,7 +34,14 @@ export const useClassSelection = () => {
     });
   };
 
+  /** 다른 커밋을 보면 같은 클래스의 화면 이름이 달라질 수 있다. 뒤로 가기 기록은 버린다. */
+  const renameSelection = (name) => {
+    setSelectedClassName(name);
+    setNavigationHistory([]);
+  };
+
   return {
+    renameSelection,
     selectedClassName,
     navigationHistory,
     handleSelectClass,

@@ -7,7 +7,7 @@ const GitFolderUpload = ({ onUpload, onRemoteAnalyze, gitUrl, setGitUrl, isProce
   };
 
   return (
-    <div style={{ padding: '30px', border: '2px dashed var(--panel-border)', borderRadius: '8px', textAlign: 'center', backgroundColor: 'var(--panel-bg-2)', color: 'var(--panel-text)', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ padding: '30px', border: '2px dashed var(--panel-border)', borderRadius: 'var(--control-radius)', textAlign: 'center', backgroundColor: 'var(--panel-bg-2)', color: 'var(--panel-text)', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* 원격 저장소 섹션 */}
       <div>
           <p style={{ margin: '0 0 10px 0', fontSize: '1.1rem', fontWeight: 'bold' }}>방법 1: 원격 Git URL 입력</p>
@@ -35,7 +35,7 @@ const GitFolderUpload = ({ onUpload, onRemoteAnalyze, gitUrl, setGitUrl, isProce
         disabled={isProcessing}
       />
       <div style={{ fontSize: '12px', color: 'var(--panel-muted)', marginTop: '10px', lineHeight: '1.6' }}>
-        <p>* 선택한 폴더의 최신 커밋(HEAD) 상태를 분석합니다.</p>
+        <p>* 최신 커밋의 구조를 보여 주고, 타임라인에서 지난 커밋을 고를 수 있습니다.</p>
         <p style={{ color: 'var(--app-danger)', fontWeight: 'bold' }}>
           주의: 브라우저 설정에 따라 .git 폴더가 무시될 수 있습니다.<br/>
           분석이 안 될 경우 프로젝트를 .zip으로 압축하여 업로드하세요.

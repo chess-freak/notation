@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SAMPLE_CODE } from './constants/SampleCode';
 import { useAppCoreState } from './hooks/useAppCoreState';
 import { useClassSelection } from './hooks/useClassSelection';
@@ -6,19 +6,22 @@ import { useAppUiState } from './hooks/useAppUiState';
 import { useProjectAnalysis } from './hooks/useProjectAnalysis';
 import { useExportActions } from './hooks/useExportActions';
 import { useAnalyzerBootstrap } from './hooks/useAnalyzerBootstrap';
-import { hasCredentials } from './services/repoUrl';
-import AppHeader from './components/AppHeader';
+import { GitHistoryAnalyzer } from './services/GitHistoryAnalyzer';
+import { readViewParams, writeViewParams } from './services/viewParams';
+import { isQueryableRepoUrl } from './services/repoUrl';
+import { nameFromZip } from './services/projectName';
+import { useRepository } from './features/repository/useRepository';
+import RepoPanel from './features/repository/RepoPanel';
+import TimelinePanel from './features/timeline/TimelinePanel';
+import ClassList from './features/classlist/ClassList';
+import { buildComparisonView, filterByDirectory, listDirectories } from './features/view/buildView';
+import Sidebar from './features/sidebar/Sidebar';
 import AnalysisModal from './components/AnalysisModal';
 import ExportModal from './components/ExportModal';
 import AppStyles from './components/AppStyles';
 import AnalysisPanelWorkspace from './features/analysis-result/AnalysisPanelWorkspace';
-import GitHistoryWorkspace from './components/GitHistoryWorkspace';
 
-const getInitialAnalysisType = () => {
-  if (typeof window === 'undefined') return 'classDiagram';
-  const value = new URLSearchParams(window.location.search).get('analysisType');
-  return value === 'gitHistory' ? 'gitHistory' : 'classDiagram';
-};
+const initialView = readViewParams(window.location.search);
 
 const App = () => {
   const {
@@ -28,11 +31,11 @@ const App = () => {
     setAnalyzer,
   } = useAppCoreState();
   const [panels, setPanels] = useState([
-    { id: 'source-1', type: 'source', title: '소스' },
-    { id: 'details-1', type: 'details', title: '상세' },
     { id: 'diagram-1', type: 'diagram', title: '다이어그램' },
+    { id: 'history-1', type: 'history', title: '히스토리' },
+    { id: 'details-1', type: 'details', title: '상세' },
+    { id: 'source-1', type: 'source', title: '소스' },
   ]);
-  const [analysisType, setAnalysisType] = useState(getInitialAnalysisType);
   const [theme, setTheme] = useState(() => {
     if (typeof window === 'undefined') return 'light';
     return window.localStorage.getItem('notation-theme') || 'light';
@@ -57,33 +60,173 @@ const App = () => {
     navigationHistory,
     handleSelectClass,
     handleGoBack,
+    renameSelection,
   } = useClassSelection();
 
   const {
     currentClasses,
+    setCurrentClasses,
     isProcessing,
     processingStatus,
     loadSample,
     handleAnalyze,
     handleZipUpload,
-    handleRemoteGitAnalysis,
-    handleGitDirectoryAnalysis,
     handleUpdateClass,
   } = useProjectAnalysis({
     analyzer,
     setShowAnalysisModal,
   });
 
+  const [directory, setDirectory] = useState(initialView.directory);
+  const [filters, setFilters] = useState({
+    executors: initialView.executors,
+    startCommit: initialView.startCommit,
+    endCommit: initialView.endCommit,
+  });
+  const [showCommitIds, setShowCommitIds] = useState(initialView.showCommitIds);
+  const [showAll, setShowAll] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [classQuery, setClassQuery] = useState('');
+  const [staticFailed, setStaticFailed] = useState([]);
+  const [zipName, setZipName] = useState('');
+
+  const repository = useRepository({
+    analyzer,
+    onSnapshot: (snapshot) => {
+      setCurrentClasses(snapshot.classes);
+      setStaticFailed(snapshot.failedFiles);
+    },
+    onError: (message) => alert(message),
+  });
+  const { repo, loaded, selection, commits, history } = repository;
+  const comparing = selection.length === 2;
+
+  // 직접 입력한 코드와 샘플은 이름이 없다.
+  const projectName = repo?.name ?? zipName;
+  useEffect(() => {
+    document.title = projectName || 'notation';
+  }, [projectName]);
+
+  // 구조 보기와 비교 보기가 같은 화면을 쓴다.
+  const view = useMemo(() => {
+    if (comparing) {
+      if (!loaded) return { classes: [], diagram: [], failedFiles: [] };
+      const result = buildComparisonView(...loaded.snapshots, { directory, showAll });
+      return { ...result, failedFiles: result.comparison.failedFiles };
+    }
+    const classes = filterByDirectory(currentClasses, directory);
+    return { classes, diagram: classes, failedFiles: staticFailed };
+  }, [comparing, loaded, directory, showAll, currentClasses, staticFailed]);
+
+  // 커밋이 바뀌어도 같은 클래스를 계속 보여 준다.
+  const shownClassesRef = useRef(view.classes);
+  useEffect(() => {
+    const previous = shownClassesRef.current;
+    if (previous === view.classes || view.classes.length === 0) return;
+    shownClassesRef.current = view.classes;
+    if (!selectedClassName) return;
+    const id = previous.find((c) => c.name === selectedClassName)?.id;
+    const next = view.classes.find((c) => c.id === id);
+    if (next?.name !== selectedClassName) renameSelection(next?.name ?? null);
+  }, [view.classes, selectedClassName, renameSelection]);
+
   const { exportData, handlePngExport } = useExportActions({
-    currentClasses,
+    currentClasses: view.diagram,
+    marks: view.marks,
     layoutDir,
     onAlert: (message) => alert(message),
   });
 
+  const directories = useMemo(
+    () => [...new Set([...listDirectories(currentClasses), ...(history.raw?.directoryOptions ?? [])])].sort(),
+    [currentClasses, history.raw],
+  );
+
+  // 히스토리 분석이 끝나기 전에도 커밋을 고를 수 있게, 줄 수 없이 먼저 보여 준다.
+  const allCommits = useMemo(
+    () => history.raw?.rawCommits ?? [...commits].reverse().map((commit) => ({ ...commit, files: [] })),
+    [history.raw, commits],
+  );
+  const timelineCommits = useMemo(
+    () => GitHistoryAnalyzer.applyFilters({ rawCommits: allCommits, commits: [] }, { ...filters, directory }).commits,
+    [allCommits, filters, directory],
+  );
+
+  const selectCommit = (oid, addToCompare) => {
+    repository.select(oid, addToCompare || adding);
+    setAdding(false);
+  };
+
+  const handleChangeDirectory = (next) => {
+    setDirectory(next);
+    setFilters((prev) => ({ ...prev, startCommit: '', endCommit: '' }));
+  };
+
+  const resetRepositoryView = () => {
+    setDirectory('');
+    setFilters({ executors: [], startCommit: '', endCommit: '' });
+    setShowAll(false);
+    setAdding(false);
+  };
+
+  const openRepository = async (source, options) => {
+    if (!await repository.open(source, options)) return;
+    setShowAnalysisModal(false);
+    renameSelection(null);
+  };
+
+  const handleOpenRemote = (url) => {
+    resetRepositoryView();
+    return openRepository(url.trim());
+  };
+
+  const handleOpenFolder = (files) => {
+    resetRepositoryView();
+    return openRepository(files);
+  };
+
+  // ZIP 이나 코드를 분석하면 타임라인 없는 같은 화면이 된다.
+  const leaveRepository = () => {
+    repository.close();
+    resetRepositoryView();
+    setStaticFailed([]);
+    setZipName('');
+  };
+
+  const handleZip = async (event) => {
+    leaveRepository();
+    const fileName = await handleZipUpload(event);
+    if (fileName) setZipName(nameFromZip(fileName));
+  };
+
   const handleLoadSample = () => {
+    leaveRepository();
     setCode(SAMPLE_CODE);
     void loadSample(SAMPLE_CODE);
   };
+
+  // 공유받은 링크는 저장소를 바로 연다.
+  const openedFromUrlRef = useRef(false);
+  useEffect(() => {
+    if (!analyzer || openedFromUrlRef.current) return;
+    openedFromUrlRef.current = true;
+    const { repoUrl, branch, commit, compare } = initialView;
+    if (isQueryableRepoUrl(repoUrl)) void openRepository(repoUrl, { branch, commit, compare });
+  });
+
+  // 저장소를 열면 주소로 같은 화면을 다시 열 수 있게 한다.
+  useEffect(() => {
+    if (!repo) return;
+    window.history.replaceState(null, '', writeViewParams(window.location.href, {
+      repoUrl: repo.url,
+      branch: repository.branch,
+      directory,
+      ...filters,
+      showCommitIds,
+      commit: selection.at(-1),
+      compare: comparing ? selection[0] : '',
+    }));
+  }, [repo, repository.branch, directory, filters, showCommitIds, selection, comparing]);
 
   useAnalyzerBootstrap({ analyzer, setAnalyzer, extension, activeTab });
 
@@ -140,94 +283,127 @@ const App = () => {
     window.localStorage.setItem('notation-theme', theme);
   }, [theme]);
 
-  const handleChangeAnalysisType = (nextType) => {
-    setAnalysisType(nextType);
-    if (typeof window === 'undefined') return;
-    const url = new URL(window.location.href);
-    if (nextType === 'classDiagram') {
-      url.searchParams.delete('analysisType');
-    } else {
-      url.searchParams.set('analysisType', nextType);
-    }
-    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-  };
-
-  // 입력 중인 값은 토큰 일부일 수 있으므로, 분석을 시작할 때만 주소창에 남긴다.
-  const syncGitUrlParam = (nextUrl) => {
-    if (typeof window === 'undefined') return;
-    const url = new URL(window.location.href);
-    if (nextUrl && !hasCredentials(nextUrl)) url.searchParams.set('gitUrl', nextUrl);
-    else url.searchParams.delete('gitUrl');
-    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-  };
-
-  const handleRemoteGitAnalysisWithUrl = (url) => {
-    syncGitUrlParam(url);
-    return handleRemoteGitAnalysis(url);
-  };
+  const busy = isProcessing || Boolean(repository.opening);
+  const shortId = (oid) => oid?.slice(0, 7);
+  // 사이드바를 접어도 무엇을 보고 있는지 알 수 있게 한다.
+  const summary = !repo ? ''
+    : comparing
+      ? `${shortId(selection[0])} → ${shortId(selection[1])}${view.comparison ? ` +${view.comparison.added.length} −${view.comparison.removed.length} ~${view.comparison.changed.length}` : ''}`
+      : shortId(selection[0]) ?? '';
+  const emptyMessage = repository.loading ? '구조 분석 중...' : comparing ? '구조 변화 없음' : undefined;
 
   return (
     <div style={{ padding: 0, margin: 0, width: '100%', minHeight: 0, height: '100dvh', maxHeight: '100dvh', overflow: 'hidden', backgroundColor: 'var(--app-bg)', color: 'var(--app-text)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
       <AppStyles />
 
-      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, maxHeight: '100%', overflow: 'hidden' }}>
-        <AppHeader
-          onOpenExport={() => setShowExportModal(true)}
-          onOpenAnalysis={() => setShowAnalysisModal(true)}
+      <div className="app-shell">
+        <Sidebar
+          title={projectName}
+          summary={summary}
+          searching={classQuery !== ''}
+          search={<input className="app-input" value={classQuery} onChange={(e) => setClassQuery(e.target.value)} placeholder={`클래스 검색 (${view.classes.length})`} aria-label="클래스 검색" />}
           theme={theme}
           onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-          analysisType={analysisType}
-          onChangeAnalysisType={handleChangeAnalysisType}
-        />
+          onOpenExport={() => setShowExportModal(true)}
+          onOpenAnalysis={() => setShowAnalysisModal(true)}
+        >
+          {(closeDrawer) => (
+            <>
+              {(repo || directories.length > 0 || repository.opening) && (
+                <RepoPanel
+                  repository={{ ...repository, select: selectCommit }}
+                  directory={directory}
+                  directories={directories}
+                  onDirectoryChange={handleChangeDirectory}
+                  comparison={view.comparison}
+                  showAll={showAll}
+                  onShowAllChange={setShowAll}
+                  adding={adding}
+                  onAddingChange={setAdding}
+                  failedFiles={view.failedFiles}
+                  onAction={closeDrawer}
+                />
+              )}
+              <ClassList
+                classes={view.classes}
+                query={classQuery}
+                marks={view.marks}
+                selectedClassName={selectedClassName}
+                onSelectClass={(name) => { handleSelectClass(name); closeDrawer(); }}
+              />
+            </>
+          )}
+        </Sidebar>
 
         <AnalysisModal
-          isOpen={analysisType === 'classDiagram' && showAnalysisModal}
-          onClose={() => !isProcessing && setShowAnalysisModal(false)}
+          isOpen={showAnalysisModal}
+          onClose={() => !busy && setShowAnalysisModal(false)}
           activeTab={activeTab}
           setActiveTab={setActiveTab}
-          isProcessing={isProcessing}
-          processingStatus={processingStatus}
+          isProcessing={busy}
+          processingStatus={repository.opening ? { fileName: repository.opening, current: 0, total: 1 } : processingStatus}
           gitUrl={gitUrl}
           setGitUrl={setGitUrl}
           extension={extension}
           setExtension={setExtension}
           code={code}
           setCode={setCode}
-          onAnalyze={() => handleAnalyze(code, extension)}
+          onAnalyze={() => { leaveRepository(); void handleAnalyze(code, extension); }}
           onLoadSample={handleLoadSample}
-          onZipUpload={handleZipUpload}
-          onRemoteAnalyze={handleRemoteGitAnalysisWithUrl}
-          onGitUpload={handleGitDirectoryAnalysis}
+          onZipUpload={handleZip}
+          onRemoteAnalyze={handleOpenRemote}
+          onGitUpload={handleOpenFolder}
         />
 
-        <div style={{ marginTop: 0, flex: 1, minHeight: 0, maxHeight: '100%', display: 'flex', overflow: 'hidden' }}>
-          {analysisType === 'gitHistory' ? (
-            <GitHistoryWorkspace />
-          ) : (
-            <AnalysisPanelWorkspace
-              panels={panels}
-              setPanels={setPanels}
-              theme={theme}
-              currentClasses={currentClasses}
-              selectedClassName={selectedClassName}
-              handleSelectClass={handleSelectClass}
-              handleGoBack={handleGoBack}
-              navigationHistory={navigationHistory}
-              handleUpdateClass={handleUpdateClass}
-              extension={extension}
-              layoutDir={layoutDir}
-              setLayoutDir={setLayoutDir}
-              onOpenExport={() => setShowExportModal(true)}
+        <main className="app-main">
+          <AnalysisPanelWorkspace
+            panels={panels}
+            setPanels={setPanels}
+            theme={theme}
+            currentClasses={view.classes}
+            diagramClasses={view.diagram}
+            marks={view.marks}
+            changes={view.changes}
+            emptyMessage={emptyMessage}
+            readOnly={comparing}
+            selectedClassName={selectedClassName}
+            handleSelectClass={handleSelectClass}
+            handleGoBack={handleGoBack}
+            navigationHistory={navigationHistory}
+            handleUpdateClass={handleUpdateClass}
+            extension={extension}
+            layoutDir={layoutDir}
+            setLayoutDir={setLayoutDir}
+            onOpenExport={() => setShowExportModal(true)}
+            largeHistory={initialView.largeTimeline}
+            historyPanel={repo && (
+            <TimelinePanel
+              commits={timelineCommits}
+              allCommits={allCommits}
+              executorOptions={history.raw?.executors ?? []}
+              filters={filters}
+              onFiltersChange={(updates) => setFilters((prev) => ({
+                ...prev,
+                ...updates,
+                // 작성자를 바꾸면 표시 기간을 처음으로 되돌린다.
+                ...(updates.executors ? { startCommit: '', endCommit: '' } : {}),
+              }))}
+              showCommitIds={showCommitIds}
+              onShowCommitIdsChange={setShowCommitIds}
+              selection={selection}
+              onSelect={selectCommit}
+              status={history.status}
             />
-          )}
+            )}
+          />
+        </main>
 
           <ExportModal
-            isOpen={analysisType === 'classDiagram' && showExportModal}
+            isOpen={showExportModal}
             onClose={() => setShowExportModal(false)}
             onExportData={exportData}
             onExportPng={handlePngExport}
           />
-        </div>
       </div>
     </div>
   );

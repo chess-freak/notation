@@ -94,7 +94,7 @@ describe('Job Summary', () => {
   });
 
   it('실패해도 경고만 남기고 성공으로 끝낸다', () => {
-    expect(run({}, {}).log).toContain('::warning title=Notation::');
+    expect(run({}, {}).log).toContain('::warning title=notation::');
   });
 });
 
@@ -153,7 +153,7 @@ describe('PR 댓글', () => {
     await post();
     await post();
     expect(comments).toHaveLength(1);
-    expect(comments[0].body.startsWith('<!-- notation-structure -->\n## Notation 구조 변화')).toBe(true);
+    expect(comments[0].body.startsWith('<!-- notation-structure -->\n## notation 구조 변화')).toBe(true);
     expect(requests.filter((r) => !r.startsWith('GET'))).toEqual([
       'POST /repos/owner/repo/issues/7/comments', 'PATCH /repos/owner/repo/issues/comments/1',
     ]);
@@ -190,7 +190,7 @@ describe('PR 댓글', () => {
   it('권한이 없으면 안내만 남기고 성공으로 끝낸다', async () => {
     status = 403;
     const log = await post();
-    expect(log).toContain('::notice title=Notation::');
+    expect(log).toContain('::notice title=notation::');
     expect(log).not.toContain('::warning');
   });
 

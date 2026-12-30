@@ -2,7 +2,7 @@ import React from 'react';
 
 const ClassDetailMembers = ({
   data, isEditing, onUpdate,
-  itemBaseStyle, inputBaseStyle, addBtnStyle, removeBtnStyle, getVisibilityBadge
+  itemBaseStyle, addBtnStyle, removeBtnStyle, getVisibilityBadge
 }) => {
 
   const handleFieldChange = (index, key, value) => {
@@ -60,13 +60,13 @@ const ClassDetailMembers = ({
                     <input
                       value={f.name}
                       onChange={e => handleFieldChange(i, 'name', e.target.value)}
-                      style={{ ...inputBaseStyle, flex: 1, minWidth: '0' }}
+                      className="app-input" style={{ flex: 1, minWidth: '0' }}
                     /> :
                     <input
                       value={f.type || ''}
                       onChange={e => handleFieldChange(i, 'type', e.target.value)}
                       placeholder="타입"
-                      style={{ ...inputBaseStyle, width: '100px' }}
+                      className="app-input" style={{ width: '100px' }}
                     />
                     <button onClick={() => removeField(i)} style={removeBtnStyle}>×</button>
                   </div>
@@ -97,7 +97,8 @@ const ClassDetailMembers = ({
                     <select
                       value={m.visibility || 'public'}
                       onChange={e => handleMethodChange(i, 'visibility', e.target.value)}
-                      style={{ ...inputBaseStyle, width: '45px', padding: '4px', cursor: 'pointer' }}
+                      className="app-select"
+                      style={{ width: 56, flexShrink: 0 }}
                     >
                       <option value="public">+</option>
                       <option value="private">-</option>
@@ -107,9 +108,9 @@ const ClassDetailMembers = ({
                     <input
                       value={m.name}
                       onChange={e => handleMethodChange(i, 'name', e.target.value)}
-                      style={{ ...inputBaseStyle, flex: 1, minWidth: '0' }}
+                      className="app-input" style={{ flex: 1, minWidth: '0' }}
                     />() :
-                    <input value={m.type || ''} onChange={e => handleMethodChange(i, 'type', e.target.value)} placeholder="반환형" style={{ ...inputBaseStyle, width: '100px' }} />
+                    <input value={m.type || ''} onChange={e => handleMethodChange(i, 'type', e.target.value)} placeholder="반환형" className="app-input" style={{ width: '100px' }} />
                     <button onClick={() => removeMethod(i)} style={removeBtnStyle}>×</button>
                   </div>
                 ) : (

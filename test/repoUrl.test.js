@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import git from 'isomorphic-git';
-import { GitHistoryAnalyzer } from '../src/services/GitHistoryAnalyzer';
-import { ProjectExtractor } from '../src/services/ProjectExtractor';
+import { cloneRepository, listRemoteBranches } from '../src/services/repository';
 import { hasCredentials, isQueryableRepoUrl, scrubStoredCredentials } from '../src/services/repoUrl';
 
 const secrets = [
@@ -32,9 +31,8 @@ describe('저장소 URL 의 인증 정보', () => {
     const clone = vi.spyOn(git, 'clone');
     const list = vi.spyOn(git, 'listServerRefs');
     const url = secrets[0];
-    await expect(new ProjectExtractor().fromRemoteGit(url, {})).rejects.toThrow('인증 정보');
-    await expect(GitHistoryAnalyzer.analyzeRemoteRepo(url, {})).rejects.toThrow('인증 정보');
-    await expect(GitHistoryAnalyzer.listRemoteBranches(url)).rejects.toThrow('인증 정보');
+    await expect(cloneRepository(url, 'HEAD')).rejects.toThrow('인증 정보');
+    await expect(listRemoteBranches(url)).rejects.toThrow('인증 정보');
     expect(clone).not.toHaveBeenCalled();
     expect(list).not.toHaveBeenCalled();
   });

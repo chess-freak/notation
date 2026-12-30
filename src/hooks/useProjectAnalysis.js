@@ -17,8 +17,6 @@ export const useProjectAnalysis = ({
     isProcessing,
     processingStatus,
     analyzeZip,
-    analyzeRemoteGit,
-    analyzeLocalGit,
   } = useProjectFilesAnalysis({
     analyzer,
     setShowAnalysisModal,
@@ -37,8 +35,6 @@ export const useProjectAnalysis = ({
     loadSample,
     handleAnalyze: analyzeCodeInput,
     handleZipUpload: analyzeZip,
-    handleRemoteGitAnalysis: analyzeRemoteGit,
-    handleGitDirectoryAnalysis: analyzeLocalGit,
     handleUpdateClass,
   };
 };

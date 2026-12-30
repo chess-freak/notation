@@ -3,7 +3,7 @@ import ClassDetailHeader from './ClassDetailHeader';
 import ClassDetailRelations from './ClassDetailRelations';
 import ClassDetailMembers from './ClassDetailMembers';
 
-const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdate, allClassNames, extension }) => {
+const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdate, allClassNames, extension, readOnly = false }) => {
   const [data, setData] = useState(classInfo);
   const [isEditing, setIsEditing] = useState(false);
 
@@ -13,7 +13,7 @@ const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdat
 
   useEffect(() => {
     setIsEditing(false); // 클래스 이름이 바뀔 때(즉, 다른 클래스로 이동 시)만 편집 모드 해제
-  }, [classInfo?.name]);
+  }, [classInfo?.name, readOnly]);
 
   // 클래스 링크와 "없음" 표시의 높이 및 정렬을 완전히 통일하기 위한 스타일
   const itemBaseStyle = {
@@ -26,21 +26,6 @@ const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdat
     height: '26px', // 26px로 표준화
     verticalAlign: 'middle',
     color: 'var(--panel-text)',
-  };
-
-  // 입력창(input)과 선택창(select)을 위한 공통 스타일
-  const inputBaseStyle = {
-    ...itemBaseStyle,
-    display: 'block', // input은 flex 보다는 block/width 100%가 안정적
-    border: '1px solid var(--panel-border)',
-    borderRadius: 'var(--control-radius)',
-    backgroundColor: 'var(--panel-bg)',
-    outline: 'none',
-    minHeight: 'var(--control-height-sm)',
-    height: 'var(--control-height-sm)',
-    padding: '0 8px',
-    color: 'var(--panel-text)',
-    transition: 'border-color 0.2s, box-shadow 0.2s',
   };
 
   // Add 버튼의 높이를 itemBaseStyle과 맞추기 위한 스타일
@@ -99,7 +84,7 @@ const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdat
           ...itemBaseStyle,
           background: exists ? 'var(--app-link-bg)' : 'none',
           border: 'none',
-          borderRadius: '4px',
+          borderRadius: 'var(--control-radius)',
           color: exists ? 'var(--app-link-text)' : 'var(--panel-muted)',
           cursor: exists ? 'pointer' : 'default',
         }}
@@ -131,44 +116,9 @@ const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdat
       overflow: 'hidden',
     }}>
       {/* Buttons for navigation and editing */}
-      {!data ? (
-      <div className="analysis-panel-scroll">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--panel-section-gap)' }}>
-            <div style={{
-              fontSize: '0.75rem',
-              color: 'var(--panel-muted)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-              fontWeight: 700,
-            }}>
-              클래스 선택
-            </div>
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
-              gap: 'var(--panel-gap)',
-              minHeight: 0,
-              alignContent: 'start',
-            }}>
-              {allClassNames.map((name) => (
-                <button
-                  className="app-btn"
-                  key={name}
-                  onClick={() => onSelectClass(name)}
-                  style={{
-                    justifyContent: 'flex-start',
-                    minHeight: 44,
-                    textAlign: 'left',
-                  }}
-                >
-                  {name}
-                </button>
-              ))}
-              {allClassNames.length === 0 && (
-                <div style={{ color: 'var(--panel-muted)', fontSize: '0.9rem' }}>선택 가능한 클래스가 없습니다.</div>
-              )}
-            </div>
-          </div>
+      {!classInfo || !data ? (
+        <div className="analysis-panel-scroll" style={{ color: 'var(--panel-muted)', fontSize: '0.9rem' }}>
+          클래스 목록이나 다이어그램에서 클래스를 선택하세요.
         </div>
       ) : (
         <div className="analysis-panel-scroll">
@@ -180,18 +130,17 @@ const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdat
               onBack={onBack}
               hasHistory={hasHistory}
               itemBaseStyle={itemBaseStyle}
-              inputBaseStyle={inputBaseStyle}
               extension={extension}
               marginBottom={0}
               actions={(
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexShrink: 0, marginLeft: 'auto' }}>
-              <button
+              {!readOnly && <button
                 className={`app-btn ${isEditing ? '' : 'app-btn-primary'}`}
                 onClick={() => setIsEditing(!isEditing)}
                 style={isEditing ? { backgroundColor: 'var(--app-success)', borderColor: 'var(--app-success)', color: 'var(--app-on-accent)' } : undefined}
               >
                 {isEditing ? '✔ 편집 완료' : '✎ 정보 편집'}
-              </button>
+              </button>}
               <button
                 className="app-btn"
                 onClick={onBack}
@@ -212,7 +161,6 @@ const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdat
                     allClassNames={allClassNames}
                     extension={extension}
                     itemBaseStyle={itemBaseStyle}
-                    inputBaseStyle={inputBaseStyle}
                     addBtnStyle={addBtnStyle}
                     removeBtnStyle={removeBtnStyle}
                     renderLink={renderLink}
@@ -222,7 +170,6 @@ const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdat
                     isEditing={isEditing}
                     onUpdate={updateDataAndNotify}
                     itemBaseStyle={itemBaseStyle}
-                    inputBaseStyle={inputBaseStyle}
                     addBtnStyle={addBtnStyle}
                     removeBtnStyle={removeBtnStyle}
                     getVisibilityBadge={getVisibilityBadge}

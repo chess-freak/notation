@@ -1,6 +1,6 @@
 // 배치 결과를 그대로 SVG 문자열로 그린다. 화면에 다이어그램이 없어도 PNG 를 만들 수 있다.
 import {
-  HEADER_HEIGHT, LABEL_HEIGHT, MARKERS, RELATION_STYLES, ROW_HEIGHT, SECTION_PADDING, toPath,
+  HEADER_HEIGHT, LABEL_HEIGHT, MARKERS, MARKS, RELATION_STYLES, ROW_HEIGHT, SECTION_PADDING, toPath,
 } from './layout';
 
 const MARGIN = 20;
@@ -18,7 +18,8 @@ const marker = (name) => {
 
 const text = (value, x, y, extra = '') => `<text x="${x}" y="${y}" fill="${TEXT}" ${extra}>${escapeXml(value)}</text>`;
 
-const box = ({ id, x, y, width, height, badge, fields, methods }, index) => {
+const box = ({ id, x, y, width, height, badge, mark, fields, methods }, index) => {
+  const style = MARKS[mark];
   let top = y + HEADER_HEIGHT;
   const clipped = (content) => `<g clip-path="url(#box${index})">${content}</g>`;
   const section = (rows) => {
@@ -29,8 +30,8 @@ const box = ({ id, x, y, width, height, badge, fields, methods }, index) => {
       + clipped(rows.map((row, i) => text(row, x + 11, start + 17 + i * ROW_HEIGHT)).join(''));
   };
   return `<clipPath id="box${index}"><rect x="${x}" y="${y}" width="${width - 6}" height="${height}"/></clipPath>`
-    + `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="6" fill="#fff" stroke="${BORDER}"/>`
-    + clipped(text(`${badge}${id}`, x + width / 2, y + 21, 'text-anchor="middle" font-weight="700"'))
+    + `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="6" fill="${style?.fill ?? '#fff'}" stroke="${style?.color ?? BORDER}"/>`
+    + clipped(text(`${style ? `${style.symbol} ` : ''}${badge}${id}`, x + width / 2, y + 21, 'text-anchor="middle" font-weight="700"'))
     + section(fields) + section(methods);
 };
 
