@@ -2,7 +2,6 @@
 
 /** 마크다운에서 보이지 않는 표식. 다음 실행에서 이 Action 의 댓글을 찾는 데 쓴다. */
 export const MARKER = '<!-- notation-structure -->';
-export const MAX_COMMENT_LENGTH = 65536;
 
 export interface CommentTarget {
   apiUrl: string;

@@ -59,13 +59,28 @@ const run = (inputs = {}, event = { pull_request: { base: { sha: base }, head: {
 describe('Job Summary', () => {
   it('갈라진 지점과 비교한 구조 변화를 남긴다', () => {
     const { summary } = run();
-    expect(summary).toContain('추가 1 / 삭제 0 / 변경 2');
-    expect(summary).toContain('+ PaymentService (추가)');
-    expect(summary).toContain('-     필드: private paidAt: String');
-    expect(summary).toContain('+     메서드: private cancel(): void');
+    expect(summary).toContain('**변경 2** · **추가 1**');
+    expect(summary).toContain('| `src/PaymentService.java` | `PaymentService` |');
+    expect(summary).toContain('- private paidAt: String');
+    expect(summary).toContain('+ private cancel(): void');
     expect(summary).toContain('class PaymentService["[+] PaymentService"]');
     expect(summary).not.toContain('Other');
     expect(summary).not.toContain('Skip');
+  });
+
+  it('파일만 옮긴 클래스는 추가와 삭제가 아니라 이동으로 보여 준다', () => {
+    repo.git('checkout', '-q', 'feature');
+    repo.git('mv', 'src/PaymentService.java', 'src/Pay.java');
+    repo.commit('move');
+    const moved = sha('HEAD');
+    repo.git('reset', '-q', '--hard', head);
+    repo.git('checkout', '-q', 'main');
+
+    const { summary } = run({}, { pull_request: { base: { sha: head }, head: { sha: moved } } });
+    expect(summary).toContain('**이동 1**');
+    expect(summary).toContain('| `PaymentService` | `src/PaymentService.java` | `src/Pay.java` |');
+    expect(summary).not.toContain('### 추가');
+    expect(summary).not.toContain('classDiagram');
   });
 
   it('max-classes 를 넘으면 그림을 뺀다', () => {
@@ -75,7 +90,7 @@ describe('Job Summary', () => {
   });
 
   it('paths 로 범위를 좁힌다', () => {
-    expect(run({ INPUT_PATHS: 'lib/**', INPUT_EXCLUDE: '' }).summary).toContain('추가 0 / 삭제 0 / 변경 1');
+    expect(run({ INPUT_PATHS: 'lib/**', INPUT_EXCLUDE: '' }).summary).toContain('**변경 1**');
   });
 
   it('실패해도 경고만 남기고 성공으로 끝낸다', () => {
@@ -142,6 +157,16 @@ describe('PR 댓글', () => {
     expect(requests.filter((r) => !r.startsWith('GET'))).toEqual([
       'POST /repos/owner/repo/issues/7/comments', 'PATCH /repos/owner/repo/issues/comments/1',
     ]);
+  });
+
+  it('댓글은 요약만 담고 실행 결과로 연결한다', async () => {
+    await post({ GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '42' });
+    const [{ body }] = comments;
+    expect(body).toContain('**변경 2** · **추가 1**');
+    expect(body).toContain('- **추가:** `PaymentService`');
+    expect(body).toContain('[자세히 보기](https://github.com/owner/repo/actions/runs/42)');
+    expect(body).not.toContain('paidAt');
+    expect(body).not.toContain('classDiagram');
   });
 
   it('구조 변화가 없으면 달지 않고, 이미 단 댓글은 고친다', async () => {
