@@ -1,0 +1,9 @@
+{
+  "name": "@notation/action",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "dependencies": {
+    "@notation/core": "*"
+  }
+}

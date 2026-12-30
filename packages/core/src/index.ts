@@ -6,6 +6,8 @@ export { analyzeProject, analyzeSnapshot } from './analyzeProject.ts';
 export type { SourceFile, Snapshot } from './analyzeProject.ts';
 export { compareSnapshots } from './compare.ts';
 export type { ClassChange, Change, Comparison } from './compare.ts';
+export { toDiffDiagram } from './diffDiagram.ts';
+export type { DiffMark } from './diffDiagram.ts';
 export { LANGUAGE_CONFIG } from './languages.ts';
 export { getExtension, isIgnoredPath, isSupportedPath, MAX_FILE_SIZE } from './files.ts';
 export { refineClasses } from './refineClasses.js';

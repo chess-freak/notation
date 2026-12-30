@@ -1,0 +1,28 @@
+name: Notation
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  structure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      # 이 저장소에서는 PR 에 담긴 Action 을 직접 빌드해 시험한다.
+      - run: npm ci
+      - run: npm run build:action
+
+      - uses: ./
+        with:
+          exclude: test/fixtures/**

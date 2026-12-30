@@ -87,7 +87,7 @@ const compareMembers = (
 };
 
 /** 관계에 적힌 화면 이름을 ID 로 바꾼다. 화면 이름은 같은 이름의 클래스가 생기면 달라진다. */
-const createResolver = (classes: ClassInfo[]) => {
+export const createResolver = (classes: ClassInfo[]) => {
   const byName = new Map(classes.map((cls) => [cls.name, cls]));
   return (name: string): Reference => {
     const target = byName.get(name);

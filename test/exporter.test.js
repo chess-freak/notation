@@ -105,3 +105,14 @@ it('enum 과 record 를 표시한다', () => {
   expect(toPlantUML(classes)).toContain('class Myrecord <<record>> {');
   expect(toDOT(classes)).toContain('«enumeration»');
 });
+
+it('변경 표시가 있으면 style 문이 읽을 수 있는 영문 식별자를 쓴다', () => {
+  const classes = ['주문', '결제'].map((name) => ({
+    name, type: 'class', parents: [], implements: [], fields: [], methods: [], associations: [],
+  }));
+  const script = toMermaid(classes, 'TB', { marks: new Map([['주문', 'added'], ['결제', 'removed']]) });
+  expect(script).toContain('class __["[+] 주문"]');
+  expect(script).toContain('class ___2["[-] 결제"]');
+  expect(script).toContain('style __ fill:');
+  expect(script).toContain('style ___2 fill:');
+});

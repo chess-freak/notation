@@ -7,12 +7,12 @@ const toMember = (member) => (typeof member === 'string' ? { name: member } : me
  * 클래스 이름을 다이어그램 문법에서 쓸 수 있는 식별자로 바꾼다.
  * 서로 다른 이름이 같은 식별자가 되면 번호를 붙인다.
  */
-const createIdMap = (classes) => {
+const createIdMap = (classes, unsafe = /[^\p{L}\p{N}_]/gu) => {
   const ids = new Map();
   const used = new Set();
   const getId = (name) => {
     if (!ids.has(name)) {
-      const base = name.replace(/[^\p{L}\p{N}_]/gu, '_');
+      const base = name.replace(unsafe, '_');
       let id = base;
       for (let n = 2; used.has(id); n += 1) id = `${base}_${n}`;
       used.add(id);
@@ -46,9 +46,18 @@ const mermaidType = (text) => mermaidText(text).replace(/\(/g, '（').replace(/\
 const mermaidLabel = (text = '') => text.replace(/[^\p{L}\p{N}_ ]/gu, '_');
 const mermaidQuoted = (text) => text.replace(/["`]/g, "'");
 
-export const toMermaid = (classes, direction = 'TB') => {
+// 색만으로 구분하지 않도록 이름에 기호를 붙인다. `+`, `-` 로 시작하면 Mermaid 가 목록으로 읽는다.
+const MARKS = {
+  added: { symbol: '[+]', style: 'fill:#d1fae5,stroke:#059669,color:#064e3b' },
+  removed: { symbol: '[-]', style: 'fill:#fee2e2,stroke:#dc2626,color:#7f1d1d' },
+  changed: { symbol: '[~]', style: 'fill:#fef3c7,stroke:#d97706,color:#78350f' },
+};
+
+/** `marks` 는 클래스 이름별 변경 상태(`added`, `removed`, `changed`)다. */
+export const toMermaid = (classes, direction = 'TB', { marks = new Map() } = {}) => {
   if (!classes || classes.length === 0) return '';
-  const getId = createIdMap(classes);
+  // `style` 문은 한글이 든 식별자를 읽지 못하므로, 표시가 있는 그림에서는 영문만 쓴다.
+  const getId = createIdMap(classes, marks.size > 0 ? /[^A-Za-z0-9_]/g : undefined);
   const declared = new Set(classes.map((cls) => cls.name));
   const external = new Set();
   // 선언되지 않은 대상도 식별자가 이름과 다르면 라벨을 붙여 준다.
@@ -57,9 +66,12 @@ export const toMermaid = (classes, direction = 'TB') => {
     return getId(name);
   };
   // `__Meta__` 같은 이름은 밑줄이 서식으로 읽히므로, 이스케이프한 라벨을 붙인다.
-  const head = (name) => (getId(name) === name && !/__|^_.*_/.test(name)
-    ? name
-    : `${getId(name)}["${mermaidQuoted(name).replace(/[_*]/g, '\\$&')}"]`);
+  const head = (name) => {
+    const mark = MARKS[marks.get(name)];
+    if (!mark && getId(name) === name && !/__|^_.*_/.test(name)) return name;
+    const label = mermaidQuoted(name).replace(/[_*]/g, '\\$&');
+    return `${getId(name)}["${mark ? `${mark.symbol} ` : ''}${label}"]`;
+  };
 
   let script = 'classDiagram\n';
   script += `    direction ${direction}\n`;
@@ -90,6 +102,10 @@ export const toMermaid = (classes, direction = 'TB') => {
   });
 
   external.forEach((name) => { script += `    class ${head(name)}\n`; });
+  classes.forEach((cls) => {
+    const mark = MARKS[marks.get(cls.name)];
+    if (mark) script += `    style ${getId(cls.name)} ${mark.style}\n`;
+  });
   return script;
 };
 

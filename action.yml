@@ -1,0 +1,18 @@
+name: Notation
+description: PR 의 클래스 구조 변화를 Job Summary 에 보여 줍니다.
+
+inputs:
+  paths:
+    description: 분석할 경로의 glob 패턴. 줄바꿈이나 쉼표로 여러 개를 적습니다. (기본값은 전체)
+    required: false
+  exclude:
+    description: 제외할 경로의 glob 패턴. 빌드 결과물과 외부 라이브러리 폴더는 항상 제외합니다.
+    required: false
+  max-classes:
+    description: 다이어그램에 그릴 최대 클래스 수
+    required: false
+    default: '30'
+
+runs:
+  using: node24
+  main: packages/action/dist/index.js
