@@ -6,12 +6,14 @@ import { fileURLToPath } from 'node:url';
 import {
   analyzeSnapshot, CodeAnalyzer, compareSnapshots, isIgnoredPath, isSupportedPath, MAX_FILE_SIZE, type Snapshot,
 } from '@notation/core';
-import { GitHubError, MARKER, MAX_COMMENT_LENGTH, upsertComment } from './comment.ts';
+import { GitHubError, MARKER, upsertComment } from './comment.ts';
 import { findMergeBase, listFiles, readFiles } from './git.ts';
-import { renderReport } from './report.ts';
+import { renderReport, renderSummary } from './report.ts';
 
 // src 와 dist 는 저장소 루트에서 같은 깊이다.
 const WASM_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../public');
+// Job Summary 는 1 MiB 까지다. 한글은 한 글자가 3바이트다.
+const MAX_SUMMARY_LENGTH = 300_000;
 
 const input = (name: string) => process.env[`INPUT_${name.toUpperCase()}`]?.trim() ?? '';
 const patterns = (name: string) => input(name).split(/[\n,]/).map((p) => p.trim()).filter(Boolean);
@@ -36,6 +38,12 @@ const readSnapshot = async (analyzer: CodeAnalyzer, cwd: string, commit: string)
 const escapeCommand = (message: string) => message.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 const annotate = (level: 'notice' | 'warning', message: string) =>
   console.log(`::${level} title=Notation::${escapeCommand(message)}`);
+
+/** 전체 내용이 있는 Job Summary 는 실행 결과 화면에 있다. */
+const runUrl = () => {
+  const { GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repository, GITHUB_RUN_ID: id } = process.env;
+  return server && repository && id ? `${server}/${repository}/actions/runs/${id}` : undefined;
+};
 
 /** 댓글을 달지 못해도 결과는 Job Summary 에 남아 있으므로 실패로 처리하지 않는다. */
 const comment = async (pullNumber: number, body: string, hasChanges: boolean) => {
@@ -76,7 +84,7 @@ const main = async () => {
 
   const comparison = compareSnapshots(before, after);
   const maxClasses = Number(input('max-classes')) || 30;
-  const report = renderReport(comparison, before, after, { maxClasses });
+  const report = renderReport(comparison, before, after, { maxClasses, maxLength: MAX_SUMMARY_LENGTH });
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
 
   // 로그에도 남긴다. 파일 내용이 `::` 로 시작하는 워크플로 명령으로 읽히지 않게 막는다.
@@ -84,9 +92,7 @@ const main = async () => {
   console.log(`::stop-commands::${token}\n${report}\n::${token}::`);
 
   const hasChanges = comparison.added.length + comparison.removed.length + comparison.changed.length > 0;
-  const body = `${MARKER}\n${renderReport(comparison, before, after, {
-    maxClasses, maxLength: MAX_COMMENT_LENGTH - MARKER.length - 1,
-  })}`;
+  const body = `${MARKER}\n${renderSummary(comparison, { detailUrl: runUrl() })}`;
   await comment(pull.number, body, hasChanges);
 };
 
