@@ -12,7 +12,6 @@ const AppHeader = ({ onOpenExport, onOpenAnalysis, theme, onToggleTheme, analysi
       display: 'flex', justifyContent: 'space-between',
       alignItems: 'center',
       padding: '10px 12px',
-      borderBottom: '1px solid var(--app-border)',
       backgroundColor: 'var(--panel-layout-bg)',
       flexShrink: 0,
       boxSizing: 'border-box',
