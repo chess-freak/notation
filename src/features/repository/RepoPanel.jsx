@@ -1,3 +1,4 @@
+import { getPullNumber } from '../../services/repository';
 import './repoPanel.css';
 
 const Commit = ({ commit }) => (
@@ -23,6 +24,7 @@ const RepoPanel = ({
           브랜치
           <select className="app-select" value={branch} onChange={(e) => changeBranch(e.target.value)} disabled={Boolean(opening)}>
             <option value="HEAD">HEAD</option>
+            {getPullNumber(branch) && <option value={branch}>PR #{getPullNumber(branch)}</option>}
             {branches.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
         </label>

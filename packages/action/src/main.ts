@@ -9,6 +9,7 @@ import {
 import { GitHubError, MARKER, upsertComment } from './comment.ts';
 import { findMergeBase, listFiles, readFiles } from './git.ts';
 import { renderReport, renderSummary } from './report.ts';
+import { viewerUrl } from './viewerUrl.ts';
 
 // src 와 dist 는 저장소 루트에서 같은 깊이다.
 const WASM_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../public');
@@ -92,7 +93,17 @@ const main = async () => {
   console.log(`::stop-commands::${token}\n${report}\n::${token}::`);
 
   const hasChanges = comparison.added.length + comparison.removed.length + comparison.changed.length > 0;
-  const body = `${MARKER}\n${renderSummary(comparison, { detailUrl: runUrl() })}`;
+  // 웹에서 열 수 없는 저장소는 Job Summary 로 안내한다.
+  const detailUrl = viewerUrl({
+    viewerUrl: input('viewer-url'),
+    serverUrl: process.env.GITHUB_SERVER_URL ?? '',
+    repository: process.env.GITHUB_REPOSITORY ?? '',
+    isPrivate: event.repository?.private !== false,
+    pullNumber: pull.number,
+    base,
+    head: pull.head.sha,
+  }) ?? runUrl();
+  const body = `${MARKER}\n${renderSummary(comparison, { detailUrl })}`;
   await comment(pull.number, body, hasChanges);
 };
 

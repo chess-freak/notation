@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createRepo } from './helpers/gitRepo';
+import { viewerUrl } from '../packages/action/src/viewerUrl';
+import { readViewParams } from '../src/services/viewParams';
 
 const main = fileURLToPath(new URL('../packages/action/src/main.ts', import.meta.url));
 
@@ -197,5 +199,24 @@ describe('PR 댓글', () => {
   it('comment: false 면 API 를 부르지 않는다', async () => {
     await post({ INPUT_COMMENT: 'false' });
     expect(requests).toEqual([]);
+  });
+});
+
+describe('viewerUrl', () => {
+  const target = {
+    viewerUrl: 'https://example.github.io/notation/', serverUrl: 'https://github.com', repository: 'o/r',
+    isPrivate: false, pullNumber: 7, base: 'a'.repeat(40), head: 'b'.repeat(40),
+  };
+
+  it('PR 의 두 커밋을 비교하는 주소를 만든다', () => {
+    expect(readViewParams(new URL(viewerUrl(target)).search)).toMatchObject({
+      repoUrl: 'https://github.com/o/r.git', branch: 'pull/7/head', commit: target.head, compare: target.base,
+    });
+  });
+
+  it('웹에서 열 수 없으면 만들지 않는다', () => {
+    expect(viewerUrl({ ...target, isPrivate: true })).toBeUndefined();
+    expect(viewerUrl({ ...target, viewerUrl: '' })).toBeUndefined();
+    expect(viewerUrl({ ...target, serverUrl: 'https://github.example.com' })).toBeUndefined();
   });
 });
