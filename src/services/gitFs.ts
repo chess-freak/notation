@@ -81,3 +81,50 @@ export const createLocalGitFs = (files: File[], pathPrefix: string): VirtualFile
   fs.promises = fs;
   return fs;
 };
+
+/** 복제한 저장소를 담아 두는 메모리 파일 시스템 */
+export const createMemoryFs = (): VirtualFileSystem => {
+  const files = new Map<string, Uint8Array>();
+  const folders = new Set<string>();
+  const isFolder = (path: string) => {
+    if (folders.has(path)) return true;
+    const prefix = path.endsWith('/') ? path : `${path}/`;
+    return [...files.keys()].some((key) => key.startsWith(prefix));
+  };
+
+  const fs: VirtualFileSystem = {
+    promises: undefined as unknown as VirtualFileSystem,
+    // isomorphic-git 은 refs 같은 텍스트를 문자열로 쓰기도 한다.
+    writeFile: async (path, data: Uint8Array | string) => {
+      files.set(path, typeof data === 'string' ? new TextEncoder().encode(data) : data);
+    },
+    readFile: async (path, options) => {
+      const data = files.get(path);
+      if (!data) throw createNotFoundError();
+      const encoding = typeof options === 'string' ? options : options?.encoding;
+      return encoding ? new TextDecoder(encoding).decode(data) : data;
+    },
+    mkdir: async (path) => { folders.add(path); },
+    rmdir: async () => {},
+    unlink: async (path) => { files.delete(path); },
+    readdir: async (path) => {
+      const prefix = path.endsWith('/') ? path : `${path}/`;
+      const entries = new Set<string>();
+      for (const key of [...files.keys(), ...folders]) {
+        if (key !== path && key.startsWith(prefix)) entries.add(key.substring(prefix.length).split('/')[0]);
+      }
+      return [...entries];
+    },
+    stat: async (path) => {
+      const data = files.get(path);
+      if (data) return { mode: 0o100644, size: data.length, mtimeMs: Date.now(), isDirectory: () => false, isFile: () => true };
+      if (isFolder(path)) return { mode: 0o40000, size: 0, mtimeMs: Date.now(), isDirectory: () => true, isFile: () => false };
+      throw createNotFoundError();
+    },
+    lstat: async (path) => fs.stat(path),
+    readlink: async () => { throw new Error('Not implemented'); },
+    symlink: async () => { throw new Error('Not implemented'); },
+  };
+  fs.promises = fs;
+  return fs;
+};

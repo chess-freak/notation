@@ -1,24 +1,11 @@
 import { Buffer } from 'buffer';
-import crypto from 'crypto';
 import git, { type WalkerEntry } from 'isomorphic-git';
-import http from 'isomorphic-git/http/web';
-import { assertSafeRepoUrl } from './repoUrl';
 import { diffLineCounts } from './lineDiff';
-import { createLocalGitFs, createNotFoundError, type VirtualFileSystem } from './gitFs';
+import { createLocalGitFs, type VirtualFileSystem } from './gitFs';
+import { getCommitExecutor } from './repository';
 
 if (typeof window !== 'undefined' && !window.Buffer) {
   (window as Window & typeof globalThis & { Buffer?: typeof Buffer }).Buffer = Buffer;
-}
-
-if (typeof window !== 'undefined') {
-  const win = window as Window & typeof globalThis & { crypto?: Crypto & { createHash?: typeof crypto.createHash } };
-  if (!win.crypto) {
-    win.crypto = crypto;
-  } else if (!win.crypto.createHash) {
-    try { win.crypto.createHash = crypto.createHash; } catch {
-      /* read-only browser crypto */
-    }
-  }
 }
 
 export interface GitHistoryFilters {
@@ -78,43 +65,6 @@ export interface GitHistoryAnalysisResult {
 
 const decoder = new TextDecoder();
 
-const createBrowserFs = (memFs: Map<string, Uint8Array>, folders: Set<string>): VirtualFileSystem => {
-  const fs: VirtualFileSystem = {
-    promises: undefined as unknown as VirtualFileSystem,
-    writeFile: async (path, data) => { memFs.set(path, data); },
-    readFile: async (path) => {
-      const data = memFs.get(path);
-      if (!data) throw createNotFoundError();
-      return data;
-    },
-    mkdir: async (path) => { folders.add(path); },
-    rmdir: async () => {},
-    unlink: async () => {},
-    readdir: async (path) => {
-      const p = path.endsWith('/') ? path : `${path}/`;
-      const entries = new Set<string>();
-      for (const key of memFs.keys()) if (key.startsWith(p)) entries.add(key.substring(p.length).split('/')[0]);
-      for (const key of folders) if (key !== path && key.startsWith(p)) entries.add(key.substring(p.length).split('/')[0]);
-      return Array.from(entries);
-    },
-    stat: async (path) => {
-      if (memFs.has(path)) {
-        return { mode: 0o100644, size: memFs.get(path)!.length, isDirectory: () => false, isFile: () => true };
-      }
-      const p = path.endsWith('/') ? path : `${path}/`;
-      if (Array.from(memFs.keys()).some((key) => key.startsWith(p)) || folders.has(path)) {
-        return { mode: 0o40000, isDirectory: () => true, isFile: () => false };
-      }
-      throw createNotFoundError();
-    },
-    lstat: async (path) => fs.stat(path),
-    readlink: async () => { throw new Error('Not implemented'); },
-    symlink: async () => { throw new Error('Not implemented'); },
-  };
-  fs.promises = fs;
-  return fs;
-};
-
 const normalizeDirectory = (directory: string) =>
   directory.trim().replace(/^\/+|\/+$/g, '');
 
@@ -132,11 +82,6 @@ const addDirectoryOptions = (directories: Set<string>, filepath: string) => {
     directories.add(current);
   });
 };
-
-const getCommitExecutor = (commit: {
-  author: { name?: string; email?: string };
-  committer: { name?: string; email?: string };
-}) => commit.author.name || commit.author.email || commit.committer.name || commit.committer.email || 'Unknown';
 
 /** git 과 같은 기준: 앞부분에 NUL 바이트가 있으면 바이너리다. */
 const isBinary = (data: Uint8Array) => data.subarray(0, 8000).includes(0);
@@ -179,50 +124,6 @@ export class GitHistoryAnalyzer {
     const fs = createLocalGitFs(files, pathPrefix);
     // 로컬 결과가 입력란에 남아 있던 원격 URL 의 것으로 보이지 않게 비운다.
     return this.analyzeFs(fs, { dir: '/', gitdir: '/.git' }, { ...filters, repoUrl: '' }, onProgress);
-  }
-
-  static async analyzeRemoteRepo(
-    repoUrl: string,
-    filters: GitHistoryFilters,
-    onProgress?: (message: string) => void,
-  ): Promise<GitHistoryAnalysisResult> {
-    assertSafeRepoUrl(repoUrl);
-    const memFs = new Map<string, Uint8Array>();
-    const folders = new Set(['/repo', '/repo/.git']);
-    const fs = createBrowserFs(memFs, folders);
-    const requestedBranch = filters.branch && filters.branch !== 'HEAD' ? filters.branch : undefined;
-
-    await git.clone({
-      fs,
-      http,
-      dir: '/repo',
-      url: repoUrl,
-      corsProxy: 'https://cors.isomorphic-git.org',
-      singleBranch: true,
-      ref: requestedBranch,
-      depth: 10000,
-      noCheckout: true,
-      noTags: true,
-      onProgress: (event) => {
-        onProgress?.(`Git ${event.phase}: ${event.loaded}${event.total ? ` / ${event.total}` : ''}`);
-      },
-    });
-
-    return this.analyzeFs(fs, { dir: '/repo' }, { ...filters, repoUrl }, onProgress);
-  }
-
-  static async listRemoteBranches(repoUrl: string): Promise<string[]> {
-    assertSafeRepoUrl(repoUrl);
-    const refs = await git.listServerRefs({
-      http,
-      url: repoUrl,
-      corsProxy: 'https://cors.isomorphic-git.org',
-      prefix: 'refs/heads/',
-    });
-    return refs
-      .map((entry) => entry.ref.replace(/^refs\/heads\//, ''))
-      .filter(Boolean)
-      .sort();
   }
 
   static applyFilters(result: GitHistoryAnalysisResult, filters: GitHistoryFilters): GitHistoryAnalysisResult {
@@ -276,17 +177,19 @@ export class GitHistoryAnalyzer {
     };
   }
 
-  private static async analyzeFs(
+  static async analyzeFs(
     fs: VirtualFileSystem,
     location: { dir: string; gitdir?: string },
     filters: GitHistoryFilters,
     onProgress?: (message: string) => void,
+    /** `ref` 는 분석을 시작할 커밋, `shouldStop` 은 필요 없어진 분석을 멈춘다. */
+    { ref, shouldStop }: { ref?: string; shouldStop?: () => boolean } = {},
   ): Promise<GitHistoryAnalysisResult> {
     // 압축된 객체를 커밋마다 다시 읽지 않도록 공유한다.
     const cache = {};
     const branches = await git.listBranches({ fs, ...location }).catch(() => []);
     const branch = filters.branch || 'HEAD';
-    const logs = await git.log({ fs, ...location, cache, ref: branch, depth: 10000 });
+    const logs = await git.log({ fs, ...location, cache, ref: ref ?? branch, depth: 10000 });
     // isomorphic-git 은 갈라졌다 합쳐진 조상 커밋을 두 번 돌려줄 수 있다.
     const uniqueLogs = [...new Map(logs.map((entry) => [entry.oid, entry])).values()];
     const newestFirst = uniqueLogs.map((entry) => ({ ...entry.commit, oid: entry.oid }));
@@ -303,6 +206,9 @@ export class GitHistoryAnalyzer {
     const directories = new Set<string>();
     const rawCommits: GitHistoryRawCommit[] = [];
     for (let index = 0; index < oldestFirst.length; index += 1) {
+      if (shouldStop?.()) throw new Error('히스토리 분석을 중단했습니다.');
+      // 뒤에서 분석하는 동안에도 화면이 반응하도록 가끔 차례를 넘긴다.
+      if (index % 10 === 0) await new Promise((resolve) => setTimeout(resolve));
       const commit = oldestFirst[index];
       const oid = commit.oid;
       onProgress?.(`${index + 1}/${oldestFirst.length} ${oid.slice(0, 7)} 분석 중`);

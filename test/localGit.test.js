@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRepo } from './helpers/gitRepo';
 import { GitHistoryAnalyzer } from '../src/services/GitHistoryAnalyzer';
-import { ProjectExtractor } from '../src/services/ProjectExtractor';
+import { openLocalRepository } from '../src/services/repository';
 
 let repo;
 
@@ -20,9 +20,18 @@ describe.each(['느슨한 객체', '압축된 객체'])('로컬 Git 폴더 (%s)'
   });
 
   it('HEAD의 소스 파일을 읽는다', async () => {
-    const { projectMap } = await new ProjectExtractor().fromLocalGit(repo.pickFolder());
-    expect([...projectMap.keys()]).toEqual(['src/A.js']);
-    expect(projectMap.get('src/A.js').content).toContain('run()');
+    const opened = openLocalRepository(repo.pickFolder());
+    const { files } = await opened.readSources(await opened.resolve('HEAD'));
+    expect(files.map((f) => f.path)).toEqual(['src/A.js']);
+    expect(files[0].content).toContain('run()');
+  });
+
+  it('지난 커밋과 브랜치를 읽는다', async () => {
+    const opened = openLocalRepository(repo.pickFolder());
+    expect(await opened.branches()).toEqual(['main']);
+    const commits = await opened.log(await opened.resolve('main'));
+    expect(commits.map((c) => c.message)).toEqual(['second', 'first']);
+    expect((await opened.readSources(commits[0].parent)).files[0].content).toBe('class A {}\n');
   });
 
   it('커밋 기록을 분석한다', async () => {

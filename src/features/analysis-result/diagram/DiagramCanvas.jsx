@@ -18,7 +18,7 @@ const toFitViewport = (layout, { width, height }) => {
   return { x: (width - layout.width * zoom) / 2, y: (height - layout.height * zoom) / 2, zoom };
 };
 
-const Canvas = ({ classes, layoutDir, selectedClassName, onSelectClass, size }) => {
+const Canvas = ({ classes, marks, emptyMessage, layoutDir, selectedClassName, onSelectClass, size }) => {
   const prefix = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const { setViewport, setCenter } = useReactFlow();
   const hasSize = size.width > 0 && size.height > 0;
@@ -30,7 +30,7 @@ const Canvas = ({ classes, layoutDir, selectedClassName, onSelectClass, size }) 
 
   useEffect(() => {
     let active = true;
-    layoutDiagram(classes, layoutDir, getElk())
+    layoutDiagram(classes, layoutDir, getElk(), marks)
       .then((result) => {
         if (!active) return;
         // 클래스 구성이나 방향이 바뀔 때만 다시 맞춘다. 내용 편집에는 확대 상태를 유지한다.
@@ -42,7 +42,7 @@ const Canvas = ({ classes, layoutDir, selectedClassName, onSelectClass, size }) 
       })
       .catch((err) => active && setError(err.message));
     return () => { active = false; };
-  }, [classes, layoutDir]);
+  }, [classes, marks, layoutDir]);
 
   // 좌표는 배치 결과에 모두 있으므로, 상자가 그려지기를 기다리지 않고 화면 위치를 계산한다.
   const focusClass = useCallback((name) => {
@@ -130,7 +130,7 @@ const Canvas = ({ classes, layoutDir, selectedClassName, onSelectClass, size }) 
       </ReactFlow>
       {(error || (!layout && classes.length > 0) || classes.length === 0) && (
         <div className="diagram-message">
-          {error ? `다이어그램 배치 실패: ${error}` : classes.length === 0 ? '표시할 클래스가 없습니다.' : '다이어그램 생성 중...'}
+          {error ? `다이어그램 배치 실패: ${error}` : classes.length === 0 ? emptyMessage ?? '표시할 클래스가 없습니다.' : '다이어그램 생성 중...'}
         </div>
       )}
     </>

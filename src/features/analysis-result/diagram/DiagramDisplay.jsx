@@ -13,7 +13,7 @@ const headerStyle = {
   flexShrink: 0,
 };
 
-const DiagramDisplay = ({ classes, selectedClassName, onSelectClass, onOpenExport, layoutDir, setLayoutDir }) => (
+const DiagramDisplay = ({ classes, marks, emptyMessage, selectedClassName, onSelectClass, onOpenExport, layoutDir, setLayoutDir }) => (
   <>
     <div style={headerStyle}>
       <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.7rem', fontWeight: 800, color: 'var(--panel-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -28,7 +28,7 @@ const DiagramDisplay = ({ classes, selectedClassName, onSelectClass, onOpenExpor
       {onOpenExport && <button className="app-btn app-btn-sm" onClick={onOpenExport}>내보내기</button>}
     </div>
     <div style={{ flex: 1, minHeight: 0 }}>
-      <DiagramCanvas classes={classes} layoutDir={layoutDir} selectedClassName={selectedClassName} onSelectClass={onSelectClass} />
+      <DiagramCanvas classes={classes} marks={marks} emptyMessage={emptyMessage} layoutDir={layoutDir} selectedClassName={selectedClassName} onSelectClass={onSelectClass} />
     </div>
   </>
 );

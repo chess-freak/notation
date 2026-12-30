@@ -19,18 +19,19 @@ const toRow = (member, isMethod) => {
   return `${VISIBILITY[visibility] || '+'}${name}${isMethod ? '()' : ''}${type ? `: ${type}` : ''}`;
 };
 
-const toBox = (name, cls) => {
+const toBox = (name, cls, mark) => {
   const badge = BADGES[cls?.type] ?? '';
   const fields = (cls?.fields ?? []).map((m) => toRow(m, false));
   const methods = (cls?.methods ?? []).map((m) => toRow(m, true));
   const widest = Math.max(
-    textWidth(`${badge}${name}`) + 24,
+    textWidth(`${badge}${name}`) + (mark ? 44 : 24),
     ...[...fields, ...methods].map((row) => textWidth(row) + 22),
   );
   const section = (rows) => (rows.length ? rows.length * ROW_HEIGHT + SECTION_PADDING : 0);
   return {
     id: name,
     badge,
+    mark,
     isExternal: !cls,
     fields,
     methods,
@@ -43,8 +44,8 @@ const toBox = (name, cls) => {
  * 상자와 관계를 만든다. 상속·구현·합성은 부모(소유자)를 source 로 두어 위쪽에 놓는다.
  * 분석 대상에 없는 상위 타입은 이름만 있는 상자로 그린다.
  */
-export const toDiagramModel = (classes) => {
-  const boxes = new Map(classes.map((cls) => [cls.name, toBox(cls.name, cls)]));
+export const toDiagramModel = (classes, marks) => {
+  const boxes = new Map(classes.map((cls) => [cls.name, toBox(cls.name, cls, marks?.get(cls.name))]));
   const relations = [];
   const add = (source, target, type, label = '') => {
     for (const name of [source, target]) if (!boxes.has(name)) boxes.set(name, toBox(name));
@@ -58,8 +59,8 @@ export const toDiagramModel = (classes) => {
   return { boxes: [...boxes.values()], relations };
 };
 
-export const layoutDiagram = async (classes, direction, elk) => {
-  const { boxes, relations } = toDiagramModel(classes);
+export const layoutDiagram = async (classes, direction, elk, marks) => {
+  const { boxes, relations } = toDiagramModel(classes, marks);
   const graph = await elk.layout({
     id: 'root',
     layoutOptions: {
@@ -100,6 +101,13 @@ export const layoutDiagram = async (classes, direction, elk) => {
     width: graph.width,
     height: graph.height,
   };
+};
+
+/** 비교 화면의 표시. 색만으로 구분하지 않도록 기호를 함께 쓴다. */
+export const MARKS = {
+  added: { symbol: '+', color: '#059669', fill: '#d1fae5' },
+  removed: { symbol: '−', color: '#dc2626', fill: '#fee2e2' },
+  changed: { symbol: '~', color: '#d97706', fill: '#fef3c7' },
 };
 
 export const toPath = (points) => points.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ');

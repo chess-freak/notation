@@ -1,12 +1,6 @@
 import React from 'react';
 
-const AppHeader = ({ onOpenExport, onOpenAnalysis, theme, onToggleTheme, analysisType, onChangeAnalysisType }) => {
-  const modeButtonStyle = (mode) => ({
-    backgroundColor: analysisType === mode ? 'var(--app-link-bg)' : 'transparent',
-    color: analysisType === mode ? 'var(--app-link-text)' : 'var(--app-text)',
-    boxShadow: 'none',
-  });
-
+const AppHeader = ({ onOpenExport, onOpenAnalysis, theme, onToggleTheme }) => {
   return (
     <div style={{
       display: 'flex', justifyContent: 'space-between',
@@ -17,25 +11,9 @@ const AppHeader = ({ onOpenExport, onOpenAnalysis, theme, onToggleTheme, analysi
       boxSizing: 'border-box',
     }}>
       <div style={{ fontSize: '1.5rem', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '10px', lineHeight: 1 }}>
-        <span style={{ color: 'var(--app-text)', letterSpacing: '-0.02em' }}>Notation</span>
+        <span style={{ color: 'var(--app-text)', letterSpacing: '-0.02em' }}>notation</span>
       </div>
       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <div style={{ display: 'inline-flex', border: '1px solid var(--app-border)', borderRadius: 'var(--control-radius)', overflow: 'hidden', background: 'var(--app-surface)' }}>
-          <button
-            className="app-btn app-btn-sm"
-            style={{ ...modeButtonStyle('classDiagram'), border: 0, borderRadius: 0 }}
-            onClick={() => onChangeAnalysisType('classDiagram')}
-          >
-            클래스
-          </button>
-          <button
-            className="app-btn app-btn-sm"
-            style={{ ...modeButtonStyle('gitHistory'), border: 0, borderRadius: 0 }}
-            onClick={() => onChangeAnalysisType('gitHistory')}
-          >
-            히스토리
-          </button>
-        </div>
         <button
           className="app-btn app-icon-btn"
           onClick={onToggleTheme}
@@ -44,8 +22,6 @@ const AppHeader = ({ onOpenExport, onOpenAnalysis, theme, onToggleTheme, analysi
         >
           {theme === 'dark' ? '☀' : '☾'}
         </button>
-        {analysisType === 'classDiagram' && (
-          <>
             <button
               className="app-btn app-icon-btn"
               onClick={onOpenExport}
@@ -58,8 +34,6 @@ const AppHeader = ({ onOpenExport, onOpenAnalysis, theme, onToggleTheme, analysi
               title="새 프로젝트 분석하기"
               aria-label="새 프로젝트 분석하기"
             >＋</button>
-          </>
-        )}
       </div>
     </div>
   );

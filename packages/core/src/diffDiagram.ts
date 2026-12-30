@@ -20,7 +20,13 @@ const linksOf = (cls: ClassInfo, resolve: ReturnType<typeof createResolver>) => 
   };
 };
 
-export const toDiffDiagram = (comparison: Comparison, before: Snapshot, after: Snapshot) => {
+export const toDiffDiagram = (
+  comparison: Comparison,
+  before: Snapshot,
+  after: Snapshot,
+  /** `all` 이면 바뀌지 않았고 연결도 없는 클래스까지 담는다. */
+  { all = false } = {},
+) => {
   const marks = new Map<string, DiffMark>([
     ...comparison.added.map((c) => [idOf(c), 'added'] as const),
     ...comparison.changed.map((c) => [idOf(c.after), 'changed'] as const),
@@ -36,7 +42,7 @@ export const toDiffDiagram = (comparison: Comparison, before: Snapshot, after: S
     const { parents, implements: bases, associations } = entries.get(id)!.links;
     return [...parents, ...bases, ...associations.map((a) => a.target)];
   };
-  const included = new Set(marks.keys());
+  const included = new Set(all ? [...entries.keys(), ...marks.keys()] : marks.keys());
   for (const id of entries.keys()) {
     for (const target of targets(id)) {
       if (marks.has(id) && entries.has(target)) included.add(target);

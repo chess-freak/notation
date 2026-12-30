@@ -3,7 +3,7 @@ import { layoutDiagram } from '../features/analysis-result/diagram/layout';
 import { toSvg } from '../features/analysis-result/diagram/diagramSvg';
 import { getElk } from '../features/analysis-result/diagram/elk';
 
-export const useExportActions = ({ currentClasses, layoutDir, onAlert }) => {
+export const useExportActions = ({ currentClasses, marks, layoutDir, onAlert }) => {
   const downloadFile = (content, filename) => {
     const url = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], { type: 'text/plain' }));
     const link = document.createElement('a');
@@ -18,7 +18,7 @@ export const useExportActions = ({ currentClasses, layoutDir, onAlert }) => {
       onAlert('먼저 분석을 진행해주세요.');
       return;
     }
-    if (type === 'mmd') downloadFile(toMermaid(currentClasses, layoutDir), 'diagram.mmd');
+    if (type === 'mmd') downloadFile(toMermaid(currentClasses, layoutDir, { marks }), 'diagram.mmd');
     if (type === 'puml') downloadFile(toPlantUML(currentClasses, layoutDir), 'diagram.puml');
     if (type === 'dot') downloadFile(toDOT(currentClasses), 'diagram.dot');
   };
@@ -29,7 +29,7 @@ export const useExportActions = ({ currentClasses, layoutDir, onAlert }) => {
       return;
     }
     try {
-      const { svg, width, height } = toSvg(await layoutDiagram(currentClasses, layoutDir, getElk()));
+      const { svg, width, height } = toSvg(await layoutDiagram(currentClasses, layoutDir, getElk(), marks));
       const img = new Image();
       img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
       await img.decode();

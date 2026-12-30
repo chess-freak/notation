@@ -3,7 +3,6 @@ import { GenericPanelLayout } from '@underhand-lab/panel-layout';
 import '@underhand-lab/panel-layout/style.css';
 import DiagramDisplay from './diagram/DiagramDisplay';
 import DiagramEditorPanel from './diagram/DiagramEditorPanel';
-import ClassSearch from './source/ClassSearch';
 import ClassDetailView from './details/ClassDetailView';
 import Modal from '../../components/Modal';
 import { toMermaid } from '@notation/core';
@@ -14,6 +13,20 @@ const PANEL_TYPES = {
   diagram: { title: '다이어그램' },
   diagramEditor: { title: '다이어그램 편집' },
 };
+
+// 다이어그램은 왼쪽, 상세와 소스는 오른쪽 탭. 좁은 화면에서는 위아래로 둔다.
+const column = (id, width, tabs) => ({ id, width, height: 100, tabs });
+const initialLayout = window.innerWidth >= 900
+  ? {
+    groups: [[column('main', 62, ['diagram-1'])], [column('side', 38, ['details-1', 'source-1'])]],
+    activeTabMap: { main: 'diagram-1', side: 'details-1' },
+    panelTypes: {},
+  }
+  : {
+    groups: [[{ ...column('main', 100, ['diagram-1']), height: 55 }, { ...column('side', 100, ['details-1', 'source-1']), height: 45 }]],
+    activeTabMap: { main: 'diagram-1', side: 'details-1' },
+    panelTypes: {},
+  };
 
 const createPanel = (type) => ({
   id: `${type}-${Math.random().toString(36).slice(2, 9)}`,
@@ -63,63 +76,42 @@ const searchDropdownStyle = {
   borderRadius: 12,
 };
 
-const SourcePanel = ({ selectedClass, classes, onSelectClass }) => {
+const SourcePanel = ({ selectedClass }) => {
   const [sourceQuery, setSourceQuery] = useState('');
   const sourceText = selectedClass?.fileContent || '';
-  const sourceLines = sourceText.split(/\r?\n/);
   const matchedLines = sourceQuery
-    ? sourceLines
+    ? sourceText
+        .split(/\r?\n/)
         .map((line, index) => ({ line, index }))
         .filter(({ line }) => line.toLowerCase().includes(sourceQuery.toLowerCase()))
     : [];
 
+  if (!selectedClass) {
+    return (
+      <div className="analysis-panel-shell">
+        <div style={{ color: 'var(--panel-muted)', fontSize: '0.9rem' }}>왼쪽 목록이나 다이어그램에서 클래스를 선택하세요.</div>
+      </div>
+    );
+  }
+
   return (
     <div className="analysis-panel-shell">
-      <div className="analysis-panel-stack">
-        {!selectedClass ? (
-          <div className="analysis-panel-stack">
-            <input className="app-input app-input-lg" value={sourceQuery} onChange={(e) => setSourceQuery(e.target.value)} placeholder="원본 코드 검색" style={searchBoxStyle} />
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 'var(--panel-gap)', overflow: 'auto', minHeight: 0, alignContent: 'start' }}>
-              {classes.filter((c) => c.name.toLowerCase().includes(sourceQuery.toLowerCase())).map((c) => (
-                <button key={c.name} className="app-btn" onClick={() => onSelectClass(c.name)} style={{ justifyContent: 'flex-start', minHeight: 44, textAlign: 'left' }}>
-                  {c.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="analysis-panel-stack" style={{ position: 'relative' }}>
-            <input className="app-input app-input-lg" value={sourceQuery} onChange={(e) => setSourceQuery(e.target.value)} placeholder="원본 코드 검색" style={searchBoxStyle} />
-            <div style={{ background: 'var(--panel-code-bg)', borderRadius: 'var(--control-radius)', border: '1px solid var(--panel-border)', overflow: 'hidden', minHeight: 0, flex: sourceQuery ? '0 0 auto' : '1 1 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
-              <button
-                className="app-btn app-icon-btn"
-                onClick={() => onSelectClass(null)}
-                style={{
-                  position: 'absolute',
-                  top: '10px',
-                  right: '10px',
-                  zIndex: 40,
-                }}
-                aria-label="초기 화면으로 닫기"
-                title="초기 화면으로 닫기"
-              >
-                ×
-              </button>
-              <pre style={{ margin: 0, padding: '14px 48px 14px 14px', color: 'var(--panel-text)', fontSize: '0.85rem', fontFamily: 'monospace', overflow: 'auto', lineHeight: '1.6', flex: 1, minHeight: 0 }}>
-                {sourceText || '// No content available'}
-              </pre>
-            </div>
-            {sourceQuery && (
-              <div style={searchDropdownStyle}>
-                <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--panel-border)', fontSize: '0.75rem', fontWeight: 700, color: 'var(--panel-muted)' }}>검색 결과 {matchedLines.length}개</div>
-                {matchedLines.length > 0 ? matchedLines.map(({ line, index }) => (
-                  <div key={index} style={{ padding: '12px', borderBottom: '1px solid var(--panel-border)', fontFamily: 'monospace', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--panel-text)' }}>
-                    <span style={{ color: 'var(--panel-muted)', marginRight: 8 }}>{index + 1}</span>
-                    {line}
-                  </div>
-                )) : <div style={{ padding: 12, color: 'var(--panel-muted)', fontSize: '0.85rem' }}>일치하는 코드가 없습니다.</div>}
+      <div className="analysis-panel-stack" style={{ position: 'relative' }}>
+        <input className="app-input app-input-lg" value={sourceQuery} onChange={(e) => setSourceQuery(e.target.value)} placeholder="원본 코드 검색" style={searchBoxStyle} />
+        <div style={{ background: 'var(--panel-code-bg)', borderRadius: 'var(--control-radius)', border: '1px solid var(--panel-border)', overflow: 'hidden', minHeight: 0, flex: sourceQuery ? '0 0 auto' : '1 1 auto', display: 'flex', flexDirection: 'column' }}>
+          <pre style={{ margin: 0, padding: 14, color: 'var(--panel-text)', fontSize: '0.85rem', fontFamily: 'monospace', overflow: 'auto', lineHeight: '1.6', flex: 1, minHeight: 0, textAlign: 'left' }}>
+            {sourceText || '// No content available'}
+          </pre>
+        </div>
+        {sourceQuery && (
+          <div style={searchDropdownStyle}>
+            <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--panel-border)', fontSize: '0.75rem', fontWeight: 700, color: 'var(--panel-muted)' }}>검색 결과 {matchedLines.length}개</div>
+            {matchedLines.length > 0 ? matchedLines.map(({ line, index }) => (
+              <div key={index} style={{ padding: '12px', borderBottom: '1px solid var(--panel-border)', fontFamily: 'monospace', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--panel-text)' }}>
+                <span style={{ color: 'var(--panel-muted)', marginRight: 8 }}>{index + 1}</span>
+                {line}
               </div>
-            )}
+            )) : <div style={{ padding: 12, color: 'var(--panel-muted)', fontSize: '0.85rem' }}>일치하는 코드가 없습니다.</div>}
           </div>
         )}
       </div>
@@ -127,8 +119,27 @@ const SourcePanel = ({ selectedClass, classes, onSelectClass }) => {
   );
 };
 
+const KIND_LABELS = { type: '종류', field: '필드', method: '메서드', parent: '상속', interface: '구현', association: '관계' };
+
+/** 비교 화면에서 고른 클래스의 무엇이 바뀌었는지 보여 준다. */
+const ChangeList = ({ mark, changes }) => (
+  <div style={{ padding: 'var(--panel-space)', borderBottom: '1px solid var(--panel-border)', fontSize: '0.8rem', textAlign: 'left', maxHeight: '45%', overflow: 'auto', flexShrink: 0 }}>
+    {mark === 'added' && <strong style={{ color: 'var(--app-success)' }}>+ 새로 생긴 클래스</strong>}
+    {mark === 'removed' && <strong style={{ color: 'var(--app-danger)' }}>− 없어진 클래스</strong>}
+    {mark === 'changed' && <strong style={{ color: 'var(--app-warning)' }}>~ 바뀐 클래스</strong>}
+    {changes?.map(({ op, kind, text, previous }, i) => {
+      const style = { added: ['+', 'var(--app-success)'], removed: ['−', 'var(--app-danger)'], changed: ['~', 'var(--app-warning)'] }[op];
+      return (
+        <div key={i} style={{ fontFamily: 'monospace', marginTop: 4, overflowWrap: 'anywhere' }}>
+          <b style={{ color: style[1] }}>{style[0]}</b> {KIND_LABELS[kind]}: {previous !== undefined && <><s>{previous}</s> → </>}{text}
+        </div>
+      );
+    })}
+  </div>
+);
+
 const AnalysisPanelWorkspace = (props) => {
-  const { panels, setPanels, currentClasses, selectedClassName, handleSelectClass, handleGoBack, navigationHistory, handleUpdateClass, extension, layoutDir, setLayoutDir, onOpenExport } = props;
+  const { panels, setPanels, currentClasses, diagramClasses, marks, changes, emptyMessage, readOnly, selectedClassName, handleSelectClass, handleGoBack, navigationHistory, handleUpdateClass, extension, layoutDir, setLayoutDir, onOpenExport } = props;
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [previewScript, setPreviewScript] = useState('');
   const [diagramDraft, setDiagramDraft] = useState('');
@@ -143,27 +154,39 @@ const AnalysisPanelWorkspace = (props) => {
 
   useEffect(() => {
     if (currentClasses.length > 0) {
-      const script = toMermaid(currentClasses, layoutDir);
+      const script = toMermaid(diagramClasses, layoutDir, { marks });
       setPreviewScript(script);
       setDiagramDraft(script);
     } else {
       setPreviewScript('');
       setDiagramDraft('');
     }
-  }, [currentClasses, layoutDir]);
+  }, [currentClasses, diagramClasses, marks, layoutDir]);
 
   const renderPanel = (item) => {
-    if (item.type === 'source') return <SourcePanel selectedClass={selectedClass} classes={currentClasses} onSelectClass={handleSelectClass} />;
-    if (item.type === 'search') return <div className="analysis-panel-shell"><ClassSearch classes={currentClasses} onSelectClass={handleSelectClass} /></div>;
-    if (item.type === 'details') return <div className="analysis-panel-shell"><div style={{ marginBottom: 'var(--panel-gap)', flexShrink: 0 }}><ClassSearch classes={currentClasses} onSelectClass={handleSelectClass} /></div><div style={{ flex: 1, minHeight: 0, display: 'flex' }}><ClassDetailView classInfo={selectedClass} onSelectClass={handleSelectClass} extension={extension} onBack={handleGoBack} hasHistory={navigationHistory.length > 0} onUpdate={handleUpdateClass} allClassNames={currentClasses.map((c) => c.name)} /></div></div>;
-    if (item.type === 'diagram') return <div className="analysis-panel-shell flush"><div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}><DiagramDisplay classes={currentClasses} selectedClassName={selectedClassName} onSelectClass={handleSelectClass} onOpenExport={onOpenExport} layoutDir={layoutDir} setLayoutDir={setLayoutDir} /></div></div>;
-    if (item.type === 'diagramEditor') return <DiagramEditorPanel value={diagramDraft} onChange={setDiagramDraft} onApply={() => setPreviewScript(diagramDraft)} previewScript={previewScript} />;
+    if (item.type === 'source') return <SourcePanel selectedClass={selectedClass} />;
+    if (item.type === 'details') {
+      const mark = marks?.get(selectedClassName);
+      return (
+        <div className="analysis-panel-shell flush">
+          {selectedClass && mark && <ChangeList mark={mark} changes={changes?.get(selectedClassName)} />}
+          <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+            <ClassDetailView classInfo={selectedClass} onSelectClass={handleSelectClass} extension={extension} onBack={handleGoBack} hasHistory={navigationHistory.length > 0} onUpdate={handleUpdateClass} allClassNames={currentClasses.map((c) => c.name)} readOnly={readOnly} />
+          </div>
+        </div>
+      );
+    }
+    if (item.type === 'diagram') return <div className="analysis-panel-shell flush"><div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}><DiagramDisplay classes={diagramClasses} marks={marks} emptyMessage={emptyMessage} selectedClassName={selectedClassName} onSelectClass={handleSelectClass} onOpenExport={onOpenExport} layoutDir={layoutDir} setLayoutDir={setLayoutDir} /></div></div>;
+    if (item.type === 'diagramEditor') {
+      if (readOnly) return <div className="analysis-panel-shell"><div style={{ color: 'var(--panel-muted)', fontSize: '0.9rem' }}>비교 중에는 편집할 수 없습니다.</div></div>;
+      return <DiagramEditorPanel value={diagramDraft} onChange={setDiagramDraft} onApply={() => setPreviewScript(diagramDraft)} previewScript={previewScript} />;
+    }
     return null;
   };
 
   return <>
-      <div style={{ width: '100%', height: '100%', maxHeight: '100%', minHeight: 0, overflow: 'hidden' }}>
-        <GenericPanelLayout ref={layoutRef} items={panels} style={panelLayoutStyle} controlLabels={{ close: '닫기', add: '패널 추가' }} renderTabLabel={renderPanelTabLabel} renderItem={(item) => renderPanel(item)} onAddItem={async () => { setAddModalOpen(true); return undefined; }} onRemoveItem={(item) => setPanels((prev) => prev.filter((panel) => panel.id !== item.id))} labels={{ toVertical: '세로', toHorizontal: '가로' }} maxColumns={4} maxRows={3} />
+      <div style={{ width: '100%', height: '100%', maxHeight: '100%', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
+        <GenericPanelLayout ref={layoutRef} items={panels} layout={initialLayout} style={panelLayoutStyle} controlLabels={{ close: '닫기', add: '패널 추가' }} renderTabLabel={renderPanelTabLabel} renderItem={(item) => renderPanel(item)} onAddItem={async () => { setAddModalOpen(true); return undefined; }} onRemoveItem={(item) => setPanels((prev) => prev.filter((panel) => panel.id !== item.id))} labels={{ toVertical: '세로', toHorizontal: '가로' }} maxColumns={4} maxRows={3} />
       </div>
     {addModalOpen && (
       <Modal
