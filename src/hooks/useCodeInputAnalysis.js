@@ -1,28 +1,19 @@
 import { useCallback } from 'react';
-import { refineClasses } from './projectAnalysisHelpers';
+import { analyzeProject } from '@notation/core';
 
 export const useCodeInputAnalysis = ({ analyzer, setShowAnalysisModal, setCurrentClasses }) => {
   const loadSample = useCallback(async (sampleCode) => {
     if (!analyzer) return;
-    await analyzer.loadLanguage('js');
-    const metadata = analyzer.extractClassMetadata(sampleCode, 'js');
-    const classes = analyzer.analyze(sampleCode, 'js', metadata);
-    const enriched = classes.map((cls) => ({ ...cls, filePath: 'sample.js', fileContent: sampleCode }));
-    setCurrentClasses(refineClasses(enriched, metadata));
+    setCurrentClasses(await analyzeProject(analyzer, [{ path: 'sample.js', content: sampleCode }]));
     setShowAnalysisModal(false);
   }, [analyzer, setCurrentClasses, setShowAnalysisModal]);
 
   const analyzeCodeInput = useCallback(async (sourceCode, ext) => {
     if (!analyzer || !sourceCode) return;
-    await analyzer.loadLanguage(ext);
-    const metadata = analyzer.extractClassMetadata(sourceCode, ext);
-    const classes = analyzer.analyze(sourceCode, ext, metadata);
-    const enriched = classes.map((cls) => ({ ...cls, filePath: `input.${ext}`, fileContent: sourceCode }));
-    setCurrentClasses(refineClasses(enriched, metadata));
+    setCurrentClasses(await analyzeProject(analyzer, [{ path: `input.${ext}`, content: sourceCode }]));
     setShowAnalysisModal(false);
     alert('코드 분석이 완료되었습니다.');
   }, [analyzer, setCurrentClasses, setShowAnalysisModal]);
 
   return { loadSample, analyzeCodeInput };
 };
-

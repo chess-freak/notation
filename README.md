@@ -101,6 +101,8 @@ Notation은 소스 코드를 분석해 클래스 구조와 관계를 시각화�
 5. `details`, `source`, `diagram` feature 폴더가 각 패널의 화면을 담당합니다.
 6. `Exporter`가 Mermaid, PlantUML, DOT 내보내기 문자열을 생성합니다.
 
+분석과 내보내기는 [packages/core](packages/core/)에 있습니다. 브라우저나 Vite 에 의존하지 않아 Node 에서도 실행할 수 있고, WASM 파일의 위치는 `CodeAnalyzer`를 만드는 쪽에서 넘깁니다.
+
 ## 실행 방법
 
 의존성을 설치합니다.

@@ -1,4 +1,4 @@
-import type { TreeSitterNodeLike } from './types';
+import type { TreeSitterNodeLike } from './types.ts';
 
 const LEAF_TYPES = ['type_identifier', 'identifier', 'string_content'];
 const QUALIFIED_TYPES: Record<string, string> = {

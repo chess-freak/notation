@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toDOT, toMermaid, toPlantUML } from '../src/Exporter';
+import { toDOT, toMermaid, toPlantUML } from '../packages/core/src/exporter';
 
 const cls = (name, extra = {}) => ({
   name, type: 'class', parents: [], implements: [], fields: [], methods: [], associations: [], ...extra,

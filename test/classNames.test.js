@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { refineClasses } from '../src/hooks/projectAnalysisHelpers';
+import { refineClasses } from '../packages/core/src/refineClasses';
 
 const cls = (name, filePath, extra = {}) => ({
   name, filePath, type: 'class', parents: [], implements: [], fields: [], methods: [], associations: [], children: [], ...extra,

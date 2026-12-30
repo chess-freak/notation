@@ -6,7 +6,7 @@ import DiagramEditorPanel from './diagram/DiagramEditorPanel';
 import ClassSearch from './source/ClassSearch';
 import ClassDetailView from './details/ClassDetailView';
 import Modal from '../../components/Modal';
-import { toMermaid } from '../../Exporter';
+import { toMermaid } from '@notation/core';
 
 const PANEL_TYPES = {
   source: { title: '소스' },

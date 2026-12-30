@@ -1,5 +1,5 @@
-import type { MemberInfo, TreeSitterNodeLike } from './types';
-import { getBaseName, getReferencedNames } from './typeNames';
+import type { MemberInfo, TreeSitterNodeLike } from './types.ts';
+import { getBaseName, getReferencedNames } from './typeNames.ts';
 
 export interface ParameterRef {
   label: string;

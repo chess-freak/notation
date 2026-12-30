@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
-import { CodeAnalyzer } from '../CodeAnalyzer';
+import { createAnalyzer } from '../services/createAnalyzer';
 
 export const useAnalyzerBootstrap = ({ analyzer, setAnalyzer, extension, activeTab }) => {
   useEffect(() => {
     const initAnalyzer = async () => {
-      const instance = new CodeAnalyzer();
+      const instance = createAnalyzer();
       await instance.init();
       setAnalyzer(instance);
     };

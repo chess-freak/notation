@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import JSZip from 'jszip';
 import git from 'isomorphic-git';
 import http from 'isomorphic-git/http/web';
-import type { CodeAnalyzer } from '../CodeAnalyzer';
+import { getExtension, isIgnoredPath, isSupportedPath, MAX_FILE_SIZE } from '@notation/core';
 import { assertSafeRepoUrl } from './repoUrl';
 import { createLocalGitFs, createNotFoundError, type VirtualFileSystem } from './gitFs';
 
@@ -31,7 +31,6 @@ export interface ExtractedFile {
 
 export interface ExtractionResult {
   projectMap: Map<string, ExtractedFile>;
-  metadata: Map<string, string>;
 }
 
 export interface ProgressInfo {
@@ -78,52 +77,31 @@ const createBrowserFs = (memFs: Map<string, Uint8Array>, folders: Set<string>): 
 };
 
 export class ProjectExtractor {
-  private readonly ignoreList = [
-    'node_modules', 'dist', 'build', 'out', 'target', 'bin', 'obj',
-    '.git', '.svn', '.vscode', '.idea', '__MACOSX', '.DS_Store'
-  ];
-  private readonly supportedExts = ['js', 'jsx', 'ts', 'tsx', 'java', 'py', 'cpp', 'h', 'hpp', 'cs'];
-
-  private isSupported(path: string): boolean {
-    const ext = path.split('.').pop()?.toLowerCase() || '';
-    return this.supportedExts.includes(ext);
-  }
-
-  private shouldIgnore(path: string): boolean {
-    const pathParts = path.split('/');
-    return pathParts.some(part => this.ignoreList.includes(part) || (part.startsWith('.') && part.length > 1));
-  }
-
-  async fromZip(zipSource: File | Blob, analyzer: CodeAnalyzer, onProgress?: (info: ProgressInfo) => void): Promise<ExtractionResult> {
+  async fromZip(zipSource: File | Blob, onProgress?: (info: ProgressInfo) => void): Promise<ExtractionResult> {
     const zip = await JSZip.loadAsync(zipSource);
     const projectMap = new Map<string, ExtractedFile>();
-    const metadata = new Map<string, string>();
 
     const validFiles = Object.entries(zip.files).filter(([path, zipEntry]) => {
-      return !zipEntry.dir && !this.shouldIgnore(path) && this.isSupported(path);
+      return !zipEntry.dir && !isIgnoredPath(path) && isSupportedPath(path);
     });
 
     const total = validFiles.length;
     for (let i = 0; i < total; i++) {
       const [path, zipEntry] = validFiles[i];
-      const ext = path.split('.').pop()!.toLowerCase();
+      const ext = getExtension(path);
       const content = await zipEntry.async('string');
 
-      if (!content || content.length > 512 * 1024) continue;
+      if (!content || content.length > MAX_FILE_SIZE) continue;
 
       projectMap.set(path, { content, ext });
       
       if (onProgress) onProgress({ current: i + 1, total, fileName: `분석 중: ${path.split('/').pop()}` });
-
-      await analyzer.loadLanguage(ext);
-      const fileMetadata = analyzer.extractClassMetadata(content, ext);
-      fileMetadata.forEach((type, name) => metadata.set(name, type));
     }
 
-    return { projectMap, metadata };
+    return { projectMap };
   }
 
-  async fromRemoteGit(url: string, analyzer: CodeAnalyzer, onProgress?: (info: ProgressInfo) => void): Promise<ExtractionResult> {
+  async fromRemoteGit(url: string, onProgress?: (info: ProgressInfo) => void): Promise<ExtractionResult> {
     assertSafeRepoUrl(url);
     const memFs = new Map<string, Uint8Array>();
     const folders = new Set(['/repo', '/repo/.git']);
@@ -149,27 +127,23 @@ export class ProjectExtractor {
     });
 
     const projectMap = new Map<string, ExtractedFile>();
-    const metadata = new Map<string, string>();
 
     await git.walk({
       fs, dir: '/repo', cache,
       trees: [git.TREE({ ref: 'HEAD' })],
       map: async (filepath, [entry]) => {
-        if (entry === null || (await entry.type()) === 'tree' || !this.isSupported(filepath)) return;
-        const ext = filepath.split('.').pop()!.toLowerCase();
+        if (entry === null || (await entry.type()) === 'tree' || !isSupportedPath(filepath)) return;
+        const ext = getExtension(filepath);
         const content = new TextDecoder().decode(await entry.content());
         projectMap.set(filepath, { content, ext });
-        
-        await analyzer.loadLanguage(ext);
-        analyzer.extractClassMetadata(content, ext).forEach((type, name) => metadata.set(name, type));
         return filepath;
       }
     });
 
-    return { projectMap, metadata };
+    return { projectMap };
   }
 
-  async fromLocalGit(files: File[], analyzer: CodeAnalyzer, onProgress?: (info: ProgressInfo) => void): Promise<ExtractionResult> {
+  async fromLocalGit(files: File[], onProgress?: (info: ProgressInfo) => void): Promise<ExtractionResult> {
     const gitEntries = files.filter(f => f.webkitRelativePath.includes('.git/'));
     if (gitEntries.length === 0) throw new Error('No .git directory found');
 
@@ -180,27 +154,23 @@ export class ProjectExtractor {
     const location = { dir: '/', gitdir: '/.git' };
     const head = await git.resolveRef({ fs, ...location, ref: 'HEAD' });
     const projectMap = new Map<string, ExtractedFile>();
-    const metadata = new Map<string, string>();
     let count = 0;
 
     await git.walk({
       fs, ...location, cache: {},
       trees: [git.TREE({ ref: head })],
       map: async (filepath, [entry]) => {
-        if (entry === null || (await entry.type()) === 'tree' || !this.isSupported(filepath)) return;
+        if (entry === null || (await entry.type()) === 'tree' || !isSupportedPath(filepath)) return;
         count++;
         if (onProgress) onProgress({ current: count, total: 100, fileName: `Git 복원 중: ${filepath}` });
 
-        const ext = filepath.split('.').pop()!.toLowerCase();
+        const ext = getExtension(filepath);
         const content = new TextDecoder().decode(await entry.content());
         projectMap.set(filepath, { content, ext });
-        
-        await analyzer.loadLanguage(ext);
-        analyzer.extractClassMetadata(content, ext).forEach((type, name) => metadata.set(name, type));
         return filepath;
       }
     });
 
-    return { projectMap, metadata };
+    return { projectMap };
   }
 }

@@ -5,8 +5,6 @@ import { ProjectExtractor } from '../src/services/ProjectExtractor';
 
 let repo;
 
-const analyzer = { loadLanguage: async () => {}, extractClassMetadata: () => new Map() };
-
 beforeAll(() => {
   repo = createRepo();
   repo.write('src/A.js', 'class A {}\n');
@@ -22,7 +20,7 @@ describe.each(['느슨한 객체', '압축된 객체'])('로컬 Git 폴더 (%s)'
   });
 
   it('HEAD의 소스 파일을 읽는다', async () => {
-    const { projectMap } = await new ProjectExtractor().fromLocalGit(repo.pickFolder(), analyzer);
+    const { projectMap } = await new ProjectExtractor().fromLocalGit(repo.pickFolder());
     expect([...projectMap.keys()]).toEqual(['src/A.js']);
     expect(projectMap.get('src/A.js').content).toContain('run()');
   });

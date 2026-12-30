@@ -1,34 +1,33 @@
-import * as TreeSitter from 'web-tree-sitter';
-import { Parser } from 'web-tree-sitter';
-import { LANGUAGE_CONFIG, type LanguageConfig } from './_future/configs';
-import type { ClassInfo, MemberInfo, AssociationInfo } from './analyzer/types';
-import { extractClassMetadata } from './analyzer/metadata';
-import { analyzeSourceCode } from './analyzer/analyze';
-
-interface ViteEnv {
-  BASE_URL: string;
-}
-
-const getBaseUrl = (): string => (import.meta as ImportMeta & { env: ViteEnv }).env.BASE_URL;
+import { Language, Parser } from 'web-tree-sitter';
+import { LANGUAGE_CONFIG, type LanguageConfig } from './languages.ts';
+import type { ClassInfo, MemberInfo, AssociationInfo } from './analyzer/types.ts';
+import { extractClassMetadata } from './analyzer/metadata.ts';
+import { analyzeSourceCode } from './analyzer/analyze.ts';
 
 export type { ClassInfo, MemberInfo, AssociationInfo };
 
+export interface CodeAnalyzerOptions {
+  /** WASM 파일 이름을 실행 환경에서 읽을 수 있는 URL 이나 파일 경로로 바꾼다. */
+  locateWasm: (fileName: string) => string;
+}
+
 export class CodeAnalyzer {
   private parser: Parser | null = null;
-  private loadedLanguages: Map<string, TreeSitter.Language> = new Map();
+  private loadedLanguages: Map<string, Language> = new Map();
+  private locateWasm: CodeAnalyzerOptions['locateWasm'];
+
+  constructor({ locateWasm }: CodeAnalyzerOptions) {
+    this.locateWasm = locateWasm;
+  }
 
   async init(): Promise<void> {
     try {
       await Parser.init({
-        locateFile: (scriptName: string) => {
-          const baseUrl = getBaseUrl();
-          if (scriptName === 'tree-sitter.wasm') return `${baseUrl}web-tree-sitter.wasm`;
-          return `${baseUrl}${scriptName}`;
-        }
+        locateFile: (scriptName: string) =>
+          this.locateWasm(scriptName === 'tree-sitter.wasm' ? 'web-tree-sitter.wasm' : scriptName),
       });
 
       this.parser = new Parser();
-      console.log('Tree-sitter Core initialized');
     } catch (err) {
       console.error('Tree-sitter initialization failed:', err);
       throw err;
@@ -40,8 +39,7 @@ export class CodeAnalyzer {
     if (this.loadedLanguages.has(config.name)) return config;
 
     try {
-      const baseUrl = getBaseUrl();
-      const Lang = await TreeSitter.Language.load(`${baseUrl}tree-sitter-${config.wasm}.wasm`);
+      const Lang = await Language.load(this.locateWasm(`tree-sitter-${config.wasm}.wasm`));
       this.loadedLanguages.set(config.name, Lang);
       return config;
     } catch (err) {

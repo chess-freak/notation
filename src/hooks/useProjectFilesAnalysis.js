@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { ProjectExtractor } from '../services/ProjectExtractor';
-import { refineClasses } from './projectAnalysisHelpers';
+import { analyzeProject } from '@notation/core';
 
 export const useProjectFilesAnalysis = ({ analyzer, setShowAnalysisModal, setCurrentClasses }) => {
   const [isProcessing, setIsProcessing] = useState(false);
@@ -10,19 +10,9 @@ export const useProjectFilesAnalysis = ({ analyzer, setShowAnalysisModal, setCur
     fileName: ''
   });
 
-  const runAnalysisPipeline = useCallback((projectMap, metadata) => {
-    let allParsedClasses = [];
-    for (const [path, data] of projectMap.entries()) {
-      try {
-        const classes = analyzer.analyze(data.content, data.ext, metadata);
-        const enriched = classes.map((cls) => ({ ...cls, filePath: path, fileContent: data.content }));
-        allParsedClasses = [...allParsedClasses, ...enriched];
-      } catch (e) {
-        console.warn(`Analysis failed for ${path}`, e);
-      }
-    }
-
-    setCurrentClasses(refineClasses(allParsedClasses, metadata));
+  const runAnalysisPipeline = useCallback(async (projectMap) => {
+    const files = [...projectMap].map(([path, { content }]) => ({ path, content }));
+    setCurrentClasses(await analyzeProject(analyzer, files));
     setShowAnalysisModal(false);
   }, [analyzer, setCurrentClasses, setShowAnalysisModal]);
 
@@ -32,8 +22,8 @@ export const useProjectFilesAnalysis = ({ analyzer, setShowAnalysisModal, setCur
     try {
       setIsProcessing(true);
       const extractor = new ProjectExtractor();
-      const { projectMap, metadata } = await extractor.fromZip(file, analyzer, setProcessingStatus);
-      runAnalysisPipeline(projectMap, metadata);
+      const { projectMap } = await extractor.fromZip(file, setProcessingStatus);
+      await runAnalysisPipeline(projectMap);
     } catch (err) {
       alert(`Zip 분석 실패: ${err.message}`);
     } finally {
@@ -46,27 +36,27 @@ export const useProjectFilesAnalysis = ({ analyzer, setShowAnalysisModal, setCur
     try {
       setIsProcessing(true);
       const extractor = new ProjectExtractor();
-      const { projectMap, metadata } = await extractor.fromRemoteGit(url, analyzer, setProcessingStatus);
-      runAnalysisPipeline(projectMap, metadata);
+      const { projectMap } = await extractor.fromRemoteGit(url, setProcessingStatus);
+      await runAnalysisPipeline(projectMap);
     } catch (err) {
       alert(`원격 Git 분석 실패: ${err.message}`);
     } finally {
       setIsProcessing(false);
     }
-  }, [analyzer, runAnalysisPipeline]);
+  }, [runAnalysisPipeline]);
 
   const analyzeLocalGit = useCallback(async (files) => {
     try {
       setIsProcessing(true);
       const extractor = new ProjectExtractor();
-      const { projectMap, metadata } = await extractor.fromLocalGit(files, analyzer, setProcessingStatus);
-      runAnalysisPipeline(projectMap, metadata);
+      const { projectMap } = await extractor.fromLocalGit(files, setProcessingStatus);
+      await runAnalysisPipeline(projectMap);
     } catch (err) {
       alert(`로컬 Git 분석 실패: ${err.message}`);
     } finally {
       setIsProcessing(false);
     }
-  }, [analyzer, runAnalysisPipeline]);
+  }, [runAnalysisPipeline]);
 
   return {
     isProcessing,

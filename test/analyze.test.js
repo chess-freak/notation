@@ -2,9 +2,9 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Language, Parser } from 'web-tree-sitter';
-import { LANGUAGE_CONFIG } from '../src/_future/configs';
-import { analyzeSourceCode } from '../src/analyzer/analyze';
-import { extractClassMetadata } from '../src/analyzer/metadata';
+import { LANGUAGE_CONFIG } from '../packages/core/src/languages';
+import { analyzeSourceCode } from '../packages/core/src/analyzer/analyze';
+import { extractClassMetadata } from '../packages/core/src/analyzer/metadata';
 
 const publicFile = (name) => fileURLToPath(new URL(`../public/${name}`, import.meta.url));
 const languages = new Map();

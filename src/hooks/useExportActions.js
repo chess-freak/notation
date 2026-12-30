@@ -1,4 +1,4 @@
-import { toMermaid, toPlantUML, toDOT } from '../Exporter';
+import { toMermaid, toPlantUML, toDOT } from '@notation/core';
 import { layoutDiagram } from '../features/analysis-result/diagram/layout';
 import { toSvg } from '../features/analysis-result/diagram/diagramSvg';
 import { getElk } from '../features/analysis-result/diagram/elk';

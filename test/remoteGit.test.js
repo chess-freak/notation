@@ -28,9 +28,8 @@ it('작업 파일과 태그를 받지 않고 복제해 소스 파일을 읽는�
     cloned = options;
     return clone({ ...options, corsProxy: undefined });
   });
-  const analyzer = { loadLanguage: async () => {}, extractClassMetadata: () => new Map() };
 
-  const { projectMap } = await new ProjectExtractor().fromRemoteGit(server.url, analyzer);
+  const { projectMap } = await new ProjectExtractor().fromRemoteGit(server.url);
   spy.mockRestore();
 
   expect([...projectMap.keys()]).toEqual(['src/A.js']);

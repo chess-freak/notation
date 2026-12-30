@@ -1,9 +1,9 @@
 import type { Language, Parser } from 'web-tree-sitter';
-import type { LanguageConfig } from '../_future/configs';
-import type { ClassInfo, TreeSitterNodeLike } from './types';
-import { extractClassMetadata } from './metadata';
-import { getBaseName } from './typeNames';
-import { collectMembers } from './members';
+import type { LanguageConfig } from '../languages.ts';
+import type { ClassInfo, TreeSitterNodeLike } from './types.ts';
+import { extractClassMetadata } from './metadata.ts';
+import { getBaseName } from './typeNames.ts';
+import { collectMembers } from './members.ts';
 
 const addAssociation = (
   classInfo: ClassInfo,

@@ -1,6 +1,6 @@
 import type { Language, Parser } from 'web-tree-sitter';
-import type { LanguageConfig } from '../_future/configs';
-import type { TreeSitterNodeLike } from './types';
+import type { LanguageConfig } from '../languages.ts';
+import type { TreeSitterNodeLike } from './types.ts';
 
 export const extractClassMetadata = (
   parser: Parser | null,
