@@ -1,5 +1,5 @@
 name: Notation
-description: PR 의 클래스 구조 변화를 Job Summary 에 보여 줍니다.
+description: PR 의 클래스 구조 변화를 PR 댓글과 Job Summary 에 보여 줍니다.
 
 inputs:
   paths:
@@ -12,6 +12,14 @@ inputs:
     description: 다이어그램에 그릴 최대 클래스 수
     required: false
     default: '30'
+  comment:
+    description: PR 댓글 작성 여부. 댓글에는 `pull-requests: write` 권한이 필요합니다.
+    required: false
+    default: 'true'
+  github-token:
+    description: PR 댓글에 쓰는 토큰. 바꾸지 않아도 됩니다.
+    required: false
+    default: ${{ github.token }}
 
 runs:
   using: node24

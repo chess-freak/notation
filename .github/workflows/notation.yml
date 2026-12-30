@@ -4,6 +4,12 @@ on: pull_request
 
 permissions:
   contents: read
+  pull-requests: write
+
+# 동시에 실행되면 댓글이 두 개 생기거나 이전 결과가 덮어쓸 수 있다.
+concurrency:
+  group: notation-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   structure:
@@ -26,3 +32,5 @@ jobs:
       - uses: ./
         with:
           exclude: test/fixtures/**
+          # 이 PR 에서 다이어그램까지 확인하려고 기본값 30 보다 높게 둔다.
+          max-classes: 50

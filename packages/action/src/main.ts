@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   analyzeSnapshot, CodeAnalyzer, compareSnapshots, isIgnoredPath, isSupportedPath, MAX_FILE_SIZE, type Snapshot,
 } from '@notation/core';
+import { GitHubError, MARKER, MAX_COMMENT_LENGTH, upsertComment } from './comment.ts';
 import { findMergeBase, listFiles, readFiles } from './git.ts';
 import { renderReport } from './report.ts';
 
@@ -32,6 +33,33 @@ const readSnapshot = async (analyzer: CodeAnalyzer, cwd: string, commit: string)
   return { ...snapshot, failedFiles: [...snapshot.failedFiles, ...tooLarge] };
 };
 
+const escapeCommand = (message: string) => message.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+const annotate = (level: 'notice' | 'warning', message: string) =>
+  console.log(`::${level} title=Notation::${escapeCommand(message)}`);
+
+/** 댓글을 달지 못해도 결과는 Job Summary 에 남아 있으므로 실패로 처리하지 않는다. */
+const comment = async (pullNumber: number, body: string, hasChanges: boolean) => {
+  if (input('comment') === 'false') return;
+  const token = input('github-token');
+  if (!token) return annotate('notice', 'github-token 이 없어 PR 댓글을 건너뛰었습니다.');
+
+  const target = {
+    apiUrl: process.env.GITHUB_API_URL || 'https://api.github.com',
+    repository: process.env.GITHUB_REPOSITORY ?? '',
+    pullNumber,
+    token,
+  };
+  try {
+    console.log(`PR 댓글: ${await upsertComment(target, body, { hasChanges })}`);
+  } catch (error) {
+    // fork 에서 온 PR 의 토큰은 읽기 권한만 있어 403 이 난다.
+    if (error instanceof GitHubError && error.status === 403) {
+      return annotate('notice', 'PR 댓글을 쓸 권한이 없어 Job Summary 에만 결과를 남겼습니다.');
+    }
+    annotate('warning', `PR 댓글 실패: ${error instanceof Error ? error.message : error}`);
+  }
+};
+
 const main = async () => {
   const cwd = process.env.GITHUB_WORKSPACE || process.cwd();
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8'));
@@ -46,20 +74,25 @@ const main = async () => {
   const before = await readSnapshot(analyzer, cwd, base);
   const after = await readSnapshot(analyzer, cwd, pull.head.sha);
 
-  const report = renderReport(compareSnapshots(before, after), before, after, {
-    maxClasses: Number(input('max-classes')) || 30,
-  });
+  const comparison = compareSnapshots(before, after);
+  const maxClasses = Number(input('max-classes')) || 30;
+  const report = renderReport(comparison, before, after, { maxClasses });
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
 
   // 로그에도 남긴다. 파일 내용이 `::` 로 시작하는 워크플로 명령으로 읽히지 않게 막는다.
   const token = randomUUID();
   console.log(`::stop-commands::${token}\n${report}\n::${token}::`);
+
+  const hasChanges = comparison.added.length + comparison.removed.length + comparison.changed.length > 0;
+  const body = `${MARKER}\n${renderReport(comparison, before, after, {
+    maxClasses, maxLength: MAX_COMMENT_LENGTH - MARKER.length - 1,
+  })}`;
+  await comment(pull.number, body, hasChanges);
 };
 
 try {
   await main();
 } catch (error) {
   // 분석 오류 때문에 PR 병합이 막히지 않게, 경고만 남기고 성공으로 끝낸다.
-  const message = error instanceof Error ? error.message : String(error);
-  console.log(`::warning title=Notation::${message.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
+  annotate('warning', error instanceof Error ? error.message : String(error));
 }

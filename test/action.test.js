@@ -1,9 +1,11 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { promisify } from 'node:util';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createRepo } from './helpers/gitRepo';
 
 const main = fileURLToPath(new URL('../packages/action/src/main.ts', import.meta.url));
@@ -78,5 +80,97 @@ describe('Job Summary', () => {
 
   it('실패해도 경고만 남기고 성공으로 끝낸다', () => {
     expect(run({}, {}).log).toContain('::warning title=Notation::');
+  });
+});
+
+describe('PR 댓글', () => {
+  let server;
+  let comments;
+  let status;
+  let requests;
+
+  beforeAll(async () => {
+    server = createServer((req, res) => {
+      let data = '';
+      req.on('data', (chunk) => { data += chunk; });
+      req.on('end', () => {
+        requests.push(`${req.method} ${req.url}`);
+        const respond = (code, value) => { res.writeHead(code); res.end(JSON.stringify(value)); };
+        if (status !== 200) return respond(status, { message: 'Resource not accessible by integration' });
+        if (req.method === 'GET') {
+          const page = Number(new URL(req.url, 'http://x').searchParams.get('page'));
+          return respond(200, comments.slice((page - 1) * 100, page * 100));
+        }
+        const { body } = JSON.parse(data);
+        if (req.method === 'POST') comments.push({ id: comments.length + 1, body, user: { type: 'Bot' } });
+        else comments.find((c) => c.id === Number(req.url.split('/').pop())).body = body;
+        return respond(200, {});
+      });
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  });
+  afterAll(() => server.close());
+  beforeEach(() => { comments = []; requests = []; status = 200; });
+
+  // 가짜 API 서버가 같은 프로세스에 있으므로 비동기로 실행한다.
+  const post = async (inputs = {}, headSha = head) => {
+    const eventPath = path.join(repo.root, '.git', 'event.json');
+    writeFileSync(eventPath, JSON.stringify({ pull_request: { number: 7, base: { sha: base }, head: { sha: headSha } } }));
+    const { stdout } = await promisify(execFile)(process.execPath, [main], {
+      env: {
+        ...process.env,
+        GITHUB_WORKSPACE: repo.root,
+        GITHUB_EVENT_PATH: eventPath,
+        GITHUB_STEP_SUMMARY: path.join(repo.root, '.git', 'summary.md'),
+        GITHUB_API_URL: `http://127.0.0.1:${server.address().port}`,
+        GITHUB_REPOSITORY: 'owner/repo',
+        'INPUT_GITHUB-TOKEN': 'test-token',
+        INPUT_EXCLUDE: 'lib/**',
+        ...inputs,
+      },
+    });
+    return stdout;
+  };
+  /** PR 에서 변경을 모두 되돌린 상태 */
+  const unchanged = () => repo.git('merge-base', base, head).trim();
+
+  it('여러 번 실행해도 댓글은 하나다', async () => {
+    await post();
+    await post();
+    expect(comments).toHaveLength(1);
+    expect(comments[0].body.startsWith('<!-- notation-structure -->\n## Notation 구조 변화')).toBe(true);
+    expect(requests.filter((r) => !r.startsWith('GET'))).toEqual([
+      'POST /repos/owner/repo/issues/7/comments', 'PATCH /repos/owner/repo/issues/comments/1',
+    ]);
+  });
+
+  it('구조 변화가 없으면 달지 않고, 이미 단 댓글은 고친다', async () => {
+    await post({}, unchanged());
+    expect(comments).toEqual([]);
+    await post();
+    await post({}, unchanged());
+    expect(comments).toHaveLength(1);
+    expect(comments[0].body).toContain('구조 변화 없음');
+  });
+
+  it('사람이 표식을 적은 댓글은 건드리지 않고, 둘째 쪽의 댓글도 찾는다', async () => {
+    const human = { id: 1, body: '<!-- notation-structure -->', user: { type: 'User' } };
+    comments = [human, ...Array.from({ length: 100 }, (_, i) => ({ id: i + 2, body: 'hi', user: { type: 'Bot' } }))];
+    await post();
+    await post();
+    expect(comments[0]).toEqual(human);
+    expect(comments).toHaveLength(102);
+  });
+
+  it('권한이 없으면 안내만 남기고 성공으로 끝낸다', async () => {
+    status = 403;
+    const log = await post();
+    expect(log).toContain('::notice title=Notation::');
+    expect(log).not.toContain('::warning');
+  });
+
+  it('comment: false 면 API 를 부르지 않는다', async () => {
+    await post({ INPUT_COMMENT: 'false' });
+    expect(requests).toEqual([]);
   });
 });

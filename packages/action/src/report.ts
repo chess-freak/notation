@@ -9,11 +9,11 @@ const KIND = { type: '종류', field: '필드', method: '메서드', parent: '�
  * 코드 블록 안에서는 마크다운, HTML, `@` 멘션이 해석되지 않는다.
  * 줄바꿈을 없애고 블록을 내용보다 긴 백틱으로 감싸 밖으로 나가지 못하게 한다.
  */
-const codeBlock = (language: string, lines: string[]) => {
+const codeBlock = (language: string, lines: string[], maxLines = MAX_LINES) => {
   const clean = lines.map((line) => line.replace(/[\r\n\u2028\u2029]+/g, ' '));
   const longest = Math.max(2, ...clean.flatMap((line) => (line.match(/`+/g) ?? []).map((run) => run.length)));
   const fence = '`'.repeat(longest + 1);
-  const shown = clean.length > MAX_LINES ? [...clean.slice(0, MAX_LINES), `… 외 ${clean.length - MAX_LINES}줄`] : clean;
+  const shown = clean.length > maxLines ? [...clean.slice(0, maxLines), `… 외 ${clean.length - maxLines}줄`] : clean;
   return [`${fence}${language}`, ...shown, fence].join('\n');
 };
 
@@ -23,11 +23,18 @@ const changeLine = ({ op, kind, text, previous }: Change) =>
 const classLines = (symbol: string, label: string, cls: ClassInfo) =>
   [`${symbol} ${cls.name} (${label})`, `      ${cls.filePath ?? ''}`];
 
-export const renderReport = (
+interface Options {
+  maxClasses: number;
+  /** 결과의 최대 글자 수. 넘으면 그림을 빼고, 그래도 넘으면 목록을 줄인다. */
+  maxLength?: number;
+}
+
+const render = (
   comparison: Comparison,
   before: Snapshot,
   after: Snapshot,
-  { maxClasses }: { maxClasses: number },
+  maxClasses: number,
+  { diagram, maxLines }: { diagram: boolean; maxLines: number },
 ): string => {
   const { added, removed, changed, failedFiles } = comparison;
   const sections = ['## Notation 구조 변화'];
@@ -40,16 +47,40 @@ export const renderReport = (
       ...added.flatMap((cls) => classLines('+', '추가', cls)),
       ...removed.flatMap((cls) => classLines('-', '삭제', cls)),
       ...changed.flatMap(({ after: cls, changes }) => [...classLines('~', '변경', cls), ...changes.map(changeLine)]),
-    ]));
+    ], maxLines));
 
     const { classes, marks } = toDiffDiagram(comparison, before, after);
-    sections.push(classes.length > maxClasses
-      ? `그릴 클래스가 ${classes.length}개로 \`max-classes\`(${maxClasses})를 넘어 다이어그램은 생략했습니다.`
-      : codeBlock('mermaid', toMermaid(classes, 'TB', { marks }).trimEnd().split('\n')));
+    if (classes.length > maxClasses) {
+      sections.push(`그릴 클래스가 ${classes.length}개로 \`max-classes\`(${maxClasses})를 넘어 다이어그램은 생략했습니다.`);
+    } else if (diagram) {
+      sections.push(codeBlock('mermaid', toMermaid(classes, 'TB', { marks }).trimEnd().split('\n')));
+    } else {
+      sections.push('내용이 길어 다이어그램은 생략했습니다.');
+    }
   }
 
   if (failedFiles.length > 0) {
-    sections.push(`분석하지 못해 비교에서 제외한 파일: ${failedFiles.length}개`, codeBlock('text', failedFiles));
+    sections.push(
+      `<details><summary>분석하지 못해 비교에서 제외한 파일: ${failedFiles.length}개</summary>`,
+      codeBlock('text', failedFiles, maxLines),
+      '</details>',
+    );
   }
   return `${sections.join('\n\n')}\n`;
+};
+
+export const renderReport = (
+  comparison: Comparison,
+  before: Snapshot,
+  after: Snapshot,
+  { maxClasses, maxLength = Infinity }: Options,
+): string => {
+  let shape = { diagram: true, maxLines: MAX_LINES };
+  let report = render(comparison, before, after, maxClasses, shape);
+  while (report.length > maxLength && shape.maxLines > 0) {
+    shape = shape.diagram ? { ...shape, diagram: false } : { ...shape, maxLines: Math.floor(shape.maxLines / 2) };
+    report = render(comparison, before, after, maxClasses, shape);
+  }
+  // 한 줄이 지나치게 긴 경우까지 대비한다.
+  return report.length > maxLength ? `## Notation 구조 변화\n\n내용이 너무 길어 실행 결과 요약에서 확인해 주세요.\n` : report;
 };
