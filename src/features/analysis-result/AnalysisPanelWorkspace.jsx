@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { GenericPanelLayout } from '../../../@packages/panel-layout/components/GenericPanelLayout';
+import React, { useEffect, useRef, useState } from 'react';
+import { GenericPanelLayout } from '@underhand-lab/panel-layout';
+import '@underhand-lab/panel-layout/style.css';
 import MermaidDiagramDisplay from './diagram/DiagramDisplay';
 import DiagramEditorPanel from './diagram/DiagramEditorPanel';
 import ClassSearch from './source/ClassSearch';
@@ -20,12 +21,14 @@ const createPanel = (type) => ({
   title: PANEL_TYPES[type]?.title ?? type,
 });
 
-const panelColors = {
-  background: 'var(--panel-layout-bg)',
-  box: 'var(--panel-layout-box)',
-  surface: 'var(--panel-layout-surface)',
-  text: 'var(--panel-layout-text)',
-  primary: 'var(--app-primary)',
+// --panel-text는 패널 내용에서도 쓰는 앱 토큰이므로 덮어쓰지 않고 color만 지정한다.
+const panelLayoutStyle = {
+  '--panel-background': 'var(--panel-layout-bg)',
+  '--panel-box': 'var(--panel-layout-box)',
+  '--panel-surface': 'var(--panel-layout-surface)',
+  '--panel-primary': 'var(--app-primary)',
+  color: 'var(--panel-layout-text)',
+  fontFamily: 'inherit',
 };
 
 const renderPanelTabLabel = (item, isActive) => (
@@ -129,8 +132,13 @@ const AnalysisPanelWorkspace = (props) => {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [diagramScript, setDiagramScript] = useState('');
   const [diagramDraft, setDiagramDraft] = useState('');
-  const items = useMemo(() => panels.map((panel) => ({ ...panel })), [panels]);
-  const addPanel = (type) => setPanels((prev) => [...prev, createPanel(type)]);
+  const layoutRef = useRef(null);
+  const addPanel = (type) => {
+    const panel = createPanel(type);
+    setPanels((prev) => [...prev, panel]);
+    // + 버튼을 누른 패널에 새 탭을 배치한다.
+    layoutRef.current?.placeItemInLastPanel(panel);
+  };
   const selectedClass = currentClasses.find((c) => c.name === selectedClassName);
 
   useEffect(() => {
@@ -155,7 +163,7 @@ const AnalysisPanelWorkspace = (props) => {
 
   return <>
       <div style={{ width: '100%', height: '100%', maxHeight: '100%', minHeight: 0, overflow: 'hidden' }}>
-        <GenericPanelLayout items={items} colors={panelColors} renderTabLabel={renderPanelTabLabel} renderItem={(item) => renderPanel(item)} onAddItem={async () => { setAddModalOpen(true); return undefined; }} onRemoveItem={(item) => setPanels((prev) => prev.filter((panel) => panel.id !== item.id))} labels={{ toVertical: '세로', toHorizontal: '가로' }} maxColumns={4} maxRows={3} />
+        <GenericPanelLayout ref={layoutRef} items={panels} style={panelLayoutStyle} controlLabels={{ close: '닫기', add: '패널 추가' }} renderTabLabel={renderPanelTabLabel} renderItem={(item) => renderPanel(item)} onAddItem={async () => { setAddModalOpen(true); return undefined; }} onRemoveItem={(item) => setPanels((prev) => prev.filter((panel) => panel.id !== item.id))} labels={{ toVertical: '세로', toHorizontal: '가로' }} maxColumns={4} maxRows={3} />
       </div>
     {addModalOpen && (
       <Modal

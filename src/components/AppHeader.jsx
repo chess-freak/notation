@@ -13,8 +13,7 @@ const AppHeader = ({ onOpenExport, onOpenAnalysis, theme, onToggleTheme, analysi
       alignItems: 'center',
       padding: '10px 12px',
       borderBottom: '1px solid var(--app-border)',
-      backgroundColor: 'var(--app-header-bg)',
-      backdropFilter: 'blur(14px)',
+      backgroundColor: 'var(--panel-layout-bg)',
       flexShrink: 0,
       boxSizing: 'border-box',
     }}>

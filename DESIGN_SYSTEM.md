@@ -11,7 +11,7 @@
 - 라이트 모드와 다크 모드는 같은 컴포넌트 위계를 유지해야 한다.
 - 주요 색상은 CSS 변수 토큰을 통해서만 사용한다.
 - 새 UI를 만들 때 기존 버튼, 입력, 패널, 모달 규칙을 우선 재사용한다.
-- `@packages/panel-layout`는 가능한 한 수정하지 않는다.
+- 패널 레이아웃은 외부 패키지 [`@underhand-lab/panel-layout`](https://github.com/underhand-lab/panel-layout)를 사용한다.
 - 패널 레이아웃 관련 색상은 앱에서 주입하는 토큰과 렌더링 옵션으로 해결한다.
 - 기능 패널마다 다른 제품처럼 보이면 안 된다.
 
@@ -26,6 +26,7 @@
 - 코드 영역: `--app-code-bg`, `--panel-code-bg`
 - 패널 표면: `--panel-bg`, `--panel-bg-2`, `--panel-border`, `--panel-text`, `--panel-muted`
 - 패널 레이아웃: `--panel-layout-bg`, `--panel-layout-box`, `--panel-layout-surface`, `--panel-layout-text`
+- 상단 네비게이션 바 배경은 패널 레이아웃과 같은 `--panel-layout-bg`를 사용한다.
 - 컨트롤 크기: `--control-height-sm`, `--control-height-md`, `--control-height-lg`
 - 컨트롤 형태: `--control-radius`, `--control-shadow`
 - 패널 여백: `--panel-space`, `--panel-gap`, `--panel-section-gap`
@@ -94,14 +95,14 @@ textarea에는 불필요한 좌우 스크롤이 생기지 않아야 한다.
 
 ## 패널 레이아웃
 
-패널 레이아웃은 `GenericPanelLayout`의 `colors`와 `renderTabLabel`로 제어한다.
+패널 레이아웃은 `GenericPanelLayout`의 `style`(패키지 CSS 변수)과 `renderTabLabel`로 제어한다.
 
 - 레이아웃 배경은 앱 배경보다 살짝 더 어둡거나 진해야 한다.
 - 라이트 모드에서도 패널 탭과 배경이 구분되어야 한다.
 - active 탭은 `--app-primary`를 사용한다.
 - inactive 탭은 `--panel-layout-text`를 낮은 opacity로 사용한다.
-- 추가 버튼과 resize handle은 `colors.surface`, `colors.text`, `colors.primary` 위계 안에서 움직여야 한다.
-- `@packages/panel-layout` 내부 스타일을 직접 바꾸기 전에 앱 주입 방식으로 해결 가능한지 먼저 확인한다.
+- 추가 버튼과 resize handle은 `--panel-surface`, `--panel-layout-text`, `--panel-primary` 위계 안에서 움직여야 한다.
+- 패키지 동작을 바꿔야 하면 앱 주입 방식으로 해결 가능한지 먼저 확인하고, 불가능하면 패키지 저장소에서 수정한다.
 
 ## 모달
 
