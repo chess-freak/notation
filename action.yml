@@ -1,4 +1,4 @@
-name: Notation
+name: notation
 description: PR 의 클래스 구조 변화를 PR 댓글에 요약하고 Job Summary 에 자세히 보여 줍니다.
 
 inputs:

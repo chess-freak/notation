@@ -129,7 +129,7 @@ const render = (
 ): string => {
   const { rest, moved } = splitMoves(comparison);
   const { added, removed, changed, failedFiles } = rest;
-  const sections = ['## Notation 구조 변화'];
+  const sections = ['## notation 구조 변화'];
   const summary = countLine(rest, moved);
 
   if (!summary) {
@@ -175,7 +175,7 @@ export const renderReport = (
     report = render(comparison, before, after, maxClasses, shape);
   }
   // 한 줄이 지나치게 긴 경우까지 대비한다.
-  return report.length > maxLength ? `## Notation 구조 변화\n\n내용이 너무 길어 표시하지 못했습니다.\n` : report;
+  return report.length > maxLength ? `## notation 구조 변화\n\n내용이 너무 길어 표시하지 못했습니다.\n` : report;
 };
 
 const countLine = (rest: Comparison, moved: Move[]) =>
@@ -199,7 +199,7 @@ export const renderSummary = (comparison: Comparison, { detailUrl }: { detailUrl
     ...names('삭제', rest.removed),
   ].join('\n');
 
-  const sections = ['## Notation 구조 변화', countLine(rest, moved) || '구조 변화 없음'];
+  const sections = ['## notation 구조 변화', countLine(rest, moved) || '구조 변화 없음'];
   if (list) sections.push(list);
   if (rest.failedFiles.length) sections.push(`분석하지 못해 비교에서 제외한 파일: ${rest.failedFiles.length}개`);
   if (detailUrl) sections.push(`[자세히 보기](${detailUrl})`);

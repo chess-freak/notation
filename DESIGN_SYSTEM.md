@@ -1,6 +1,6 @@
-# Notation Design System Principles
+# notation Design System Principles
 
-이 문서는 Notation의 UI를 앞으로 수정하거나 확장할 때 반드시 지켜야 하는 디자인 철칙이다.
+이 문서는 notation의 UI를 앞으로 수정하거나 확장할 때 반드시 지켜야 하는 디자인 철칙이다.
 
 목표는 화려한 장식을 추가하는 것이 아니라, 분석 도구답게 조작이 명확하고 패널 간 위계가 안정적인 제품 경험을 유지하는 것이다.
 
@@ -35,7 +35,7 @@
 
 ## 레이아웃
 
-Notation은 전체 화면 앱이다.
+notation은 전체 화면 앱이다.
 
 - `html`, `body`, `#root`는 화면 높이에 고정되어야 한다.
 - 앱 최상위 컨테이너는 `height`와 `max-height`를 함께 가져야 한다.
