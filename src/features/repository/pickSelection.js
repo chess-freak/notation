@@ -1,21 +1,22 @@
-/**
- * 볼 커밋을 정한다. 주소의 값은 짧은 ID 일 수 있고, 비어 있거나 없는 커밋이면 최신 커밋을 본다.
- */
-export const pickSelection = (commits, head, { commit, compare } = {}) => {
-  const find = (oid) => (oid ? commits.find((c) => c.oid.startsWith(oid))?.oid : undefined);
-  const target = find(commit) ?? head;
-  const base = find(compare);
-  return base && base !== target ? [base, target] : [target];
-};
+// 커밋 검색 칸 두 개(`slots`)와 화면에 보이는 커밋의 관계. 빈 칸은 '' 이다.
 
 /**
- * 커밋을 눌렀을 때의 선택. 비교 중(`compare`)에는 최대 두 개이며 오래된 쪽이 기준이다.
- * 이미 고른 것을 누르면 빼고, 셋째를 고르면 가장 최근에 고른 것(`lastPicked`)을 남긴다.
- * `ageRank` 는 클수록 오래된 커밋이다.
- */
-export const nextSelection = (selection, oid, { compare, lastPicked, ageRank }) => {
-  if (!compare || selection.length === 0) return [oid];
-  if (selection.includes(oid)) return selection.length > 1 ? selection.filter((id) => id !== oid) : selection;
-  const keep = selection.includes(lastPicked) ? lastPicked : selection.at(-1);
-  return [oid, keep].sort((a, b) => ageRank(b) - ageRank(a));
+ * 주소에서 검색 칸의 값을 정한다. 주소의 값은 짧은 ID 일 수 있고, 없는 커밋이면 비워 둔다.
+ * */
+export const pickSlots = (commits, head, { commit, compare } = {}) => {
+  const find = (oid) => (oid ? commits.find((c) => c.oid.startsWith(oid))?.oid : undefined);
+  const target = find(commit);
+  const base = find(compare);
+  // 첫째 칸의 '' 는 최신 커밋이다.
+  const first = target && target !== head ? target : '';
+  if (!base || base === (target ?? head)) return [first, ''];
+  return first ? [base, first] : ['', base];
+};
+
+/** 첫째 칸은 비어 있으면 최신 커밋이다. 둘째 칸까지 다르면 오래된 쪽을 기준으로 비교한다. */
+export const toSelection = (slots, commits, head) => {
+  const chosen = [...new Set([slots[0] || head, slots[1]].filter(Boolean))];
+  // `commits` 는 최신이 앞이다.
+  const rank = (oid) => commits.findIndex((c) => c.oid === oid);
+  return chosen.sort((a, b) => rank(b) - rank(a));
 };

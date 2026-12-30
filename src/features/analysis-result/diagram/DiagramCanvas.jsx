@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
+import { Background, Controls, MiniMap, Panel, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './diagram.css';
 import ClassNode from './ClassNode';
@@ -24,6 +24,7 @@ const Canvas = ({ classes, marks, emptyMessage, layoutDir, selectedClassName, on
   const hasSize = size.width > 0 && size.height > 0;
   const [layout, setLayout] = useState(null);
   const [error, setError] = useState('');
+  const [showMap, setShowMap] = useState(true);
   const shownRef = useRef('');
   const pendingFitRef = useRef(false);
   const clickedRef = useRef(null);
@@ -126,7 +127,12 @@ const Canvas = ({ classes, marks, emptyMessage, layoutDir, selectedClassName, on
       >
         <Background />
         <Controls showInteractive={false} fitViewOptions={{ maxZoom: FOCUS_ZOOM }} />
-        <MiniMap pannable zoomable />
+        {showMap && <MiniMap pannable zoomable />}
+        <Panel position="bottom-right" className={`diagram-map-toggle${showMap ? ' open' : ''}`}>
+          <button onClick={() => setShowMap(!showMap)} title={showMap ? '미니맵 접기' : '미니맵 펼치기'} aria-label={showMap ? '미니맵 접기' : '미니맵 펼치기'} aria-expanded={showMap}>
+            {showMap ? '↘' : '↖'}
+          </button>
+        </Panel>
       </ReactFlow>
       {(error || (!layout && classes.length > 0) || classes.length === 0) && (
         <div className="diagram-message">

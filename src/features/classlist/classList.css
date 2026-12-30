@@ -7,5 +7,6 @@
 .class-list .mark.added { color: var(--app-success); }
 .class-list .mark.removed { color: var(--app-danger); }
 .class-list .mark.changed { color: var(--app-warning); }
+.class-list .mark.previous, .class-list .mark.lost { color: var(--app-moved); }
 .class-list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .class-list .empty { padding: 8px; color: var(--panel-muted); font-size: 0.8rem; }

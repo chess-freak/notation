@@ -2,7 +2,7 @@
 .timeline-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; }
 .timeline-header .app-select { width: auto; min-width: 0; max-width: min(190px, 100%); }
 .timeline-label { display: inline-flex; align-items: center; gap: 5px; color: var(--panel-muted); font-size: 0.75rem; }
-.timeline-legend { margin-left: auto; }
+.timeline-view { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; white-space: nowrap; }
 .timeline-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-left: 4px; }
 .timeline-chart { position: relative; flex: 1; min-height: 110px; display: flex; }
 .timeline-axis { position: relative; flex: 0 0 64px; font-size: 11px; color: var(--panel-muted); }

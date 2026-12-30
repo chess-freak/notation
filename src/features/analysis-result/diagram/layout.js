@@ -20,7 +20,7 @@ const toRow = (member, isMethod) => {
 };
 
 const toBox = (name, cls, mark) => {
-  const badge = BADGES[cls?.type] ?? '';
+  const badge = `${cls?.note ? `[${cls.note}] ` : ''}${BADGES[cls?.type] ?? ''}`;
   const fields = (cls?.fields ?? []).map((m) => toRow(m, false));
   const methods = (cls?.methods ?? []).map((m) => toRow(m, true));
   const widest = Math.max(
@@ -108,6 +108,8 @@ export const MARKS = {
   added: { symbol: '+', color: '#059669', fill: '#d1fae5' },
   removed: { symbol: '−', color: '#dc2626', fill: '#fee2e2' },
   changed: { symbol: '~', color: '#d97706', fill: '#fef3c7' },
+  previous: { symbol: '←', color: '#ea580c', fill: '#ffedd5' },
+  lost: { symbol: '!', color: '#ea580c', fill: '#ffedd5' },
 };
 
 export const toPath = (points) => points.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ');

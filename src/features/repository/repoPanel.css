@@ -1,20 +1,29 @@
 .repo-panel { flex: 0 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 10px 10px; font-size: 0.78rem; }
 .repo-panel label { display: flex; align-items: center; gap: 8px; color: var(--panel-muted); white-space: nowrap; }
 .repo-panel .app-select { flex: 1; min-width: 0; }
-.repo-view { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; background: var(--panel-bg-2); border-radius: var(--control-radius); }
-.repo-commit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.repo-panel code { font-size: 0.72rem; padding: 0 4px; }
 .repo-counts { display: inline-flex; gap: 8px; }
 .repo-counts .added { color: var(--app-success); }
 .repo-counts .removed { color: var(--app-danger); }
 .repo-counts .changed { color: var(--app-warning); }
+.repo-counts .moved { color: var(--app-moved); }
 .repo-note { color: var(--panel-muted); }
 .repo-note.warning { color: var(--app-warning); }
-.repo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.repo-actions .app-btn { flex: 1; }
 .repo-field { display: flex; align-items: center; gap: 8px; color: var(--panel-muted); white-space: nowrap; }
 .repo-field .app-btn { flex: 1; }
 .repo-executors { display: flex; flex-direction: column; gap: 4px; }
 .repo-executor-list { max-height: 160px; overflow: auto; padding: 4px 8px; border: 1px solid var(--panel-border); border-radius: var(--control-radius); }
 .repo-executor-list label { gap: 8px; padding: 4px 0; overflow: hidden; }
 .repo-executor-list span { overflow: hidden; text-overflow: ellipsis; }
+.commit-picker { display: flex; flex: 0 0 auto; flex-direction: column; gap: 4px; }
+.commit-picker-field { position: relative; display: flex; }
+.commit-picker-field .app-input { min-width: 0; text-overflow: ellipsis; }
+.commit-picker-field .app-input.filled { padding-right: 30px; }
+.commit-picker-clear { position: absolute; top: 50%; right: 4px; width: 24px; height: 24px; transform: translateY(-50%); border: 0; border-radius: var(--control-radius); background: transparent; color: var(--panel-muted); cursor: pointer; }
+.commit-picker-clear:hover { background: var(--panel-bg-2); }
+.commit-picker-list { max-height: 220px; overflow: auto; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--panel-border); border-radius: var(--control-radius); }
+.commit-picker-list button { display: block; width: 100%; overflow: hidden; padding: 5px 6px; border: 0; border-radius: var(--control-radius); background: transparent; color: inherit; font-size: 0.78rem; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.commit-picker-list button:hover, .commit-picker-list button.active { background: var(--panel-bg-2); }
+.commit-picker-list [aria-selected='true'] button { background: var(--app-link-bg); color: var(--app-link-text); }
+.commit-picker-list code { font-size: 0.72rem; }
+.commit-picker-list small { display: block; color: var(--panel-muted); font-size: 0.7rem; }
+.commit-picker-list .empty { padding: 6px; color: var(--panel-muted); }

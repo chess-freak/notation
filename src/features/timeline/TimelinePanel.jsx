@@ -31,14 +31,18 @@ const TimelinePanel = ({
         <span className="timeline-label">표시 기간</span>
         {rangeSelect('startCommit', '처음부터', (i) => endIndex >= 0 && i < endIndex)}
         {rangeSelect('endCommit', '끝까지', (i) => startIndex >= 0 && i > startIndex)}
-        <label className="timeline-label">
-          <input type="checkbox" checked={showCommitIds} onChange={(e) => onShowCommitIdsChange(e.target.checked)} />
-          커밋 Id 표시
-        </label>
         <span className="timeline-label">{status}</span>
-        <span className="timeline-label timeline-legend">
-          <i style={{ background: 'var(--app-success)' }} />추가
-          <i style={{ background: 'var(--app-danger)' }} />삭제
+        {/* 줄이 바뀌어도 두 항목은 오른쪽에 함께 붙어 있다. */}
+        <span className="timeline-view">
+          <label className="timeline-label">
+            <input type="checkbox" checked={showCommitIds} onChange={(e) => onShowCommitIdsChange(e.target.checked)} />
+            커밋 Id 표시
+          </label>
+          <span className="timeline-label timeline-legend">
+            <i style={{ background: 'var(--app-success)' }} />추가
+            <i style={{ background: 'var(--app-danger)' }} />삭제
+            <i style={{ background: 'var(--app-moved)' }} />이동
+          </span>
         </span>
       </header>
       <TimelineChart commits={commits} selection={selection} showCommitIds={showCommitIds} onSelect={onSelect} />

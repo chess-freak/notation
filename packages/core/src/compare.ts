@@ -138,6 +138,25 @@ const compareRelations = (
   ];
 };
 
+/**
+ * 같은 클래스로 묶은 두 선언의 차이. 옮긴 클래스는 대상의 ID 가 달라질 수 있어 관계를 이름으로 비교한다.
+ */
+export const compareClasses = (previous: ClassInfo, next: ClassInfo): Change[] => {
+  const byName = createResolver([]);
+  const none = { before: new Set<string>(), after: new Set<string>() };
+  const relations = (names: string[]) => names.map((name) => ({ target: byName(name), relationType: '' }));
+  const associations = (list: AssociationInfo[]) => list.map((a) => ({ target: byName(a.target), relationType: a.relationType }));
+  return [
+    ...(previous.type === next.type ? [] : [{ op: 'changed', kind: 'type', text: next.type, previous: previous.type } as Change]),
+    ...compareMembers('field', previous.fields, next.fields, (m) => m.name, describeField),
+    ...compareMembers('method', previous.methods, next.methods,
+      (m) => `${m.name}(${(m.params ?? []).join(',')})`, describeMethod),
+    ...compareRelations('parent', relations(previous.parents), relations(next.parents), none),
+    ...compareRelations('interface', relations(previous.implements), relations(next.implements), none),
+    ...compareRelations('association', associations(previous.associations), associations(next.associations), none),
+  ];
+};
+
 export const compareSnapshots = (before: Snapshot, after: Snapshot): Comparison => {
   const failedFiles = [...new Set([...before.failedFiles, ...after.failedFiles])].sort();
   const failed = new Set(failedFiles);

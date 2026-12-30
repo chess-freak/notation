@@ -1,6 +1,6 @@
 // 원격 저장소의 히스토리 수치를 저장한다. 같은 커밋까지의 결과는 바뀌지 않는다.
 // 계산 방식이 바뀌면 버전을 올려 이전 수치를 버린다.
-const VERSION = 'git-history-v4';
+const VERSION = 'git-history-v5';
 const keyOf = (url, head) => [VERSION, url, head].join('|');
 
 export const readHistory = (url, head) => {

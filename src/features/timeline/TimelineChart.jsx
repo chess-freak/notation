@@ -18,7 +18,7 @@ const useElementSize = () => {
   return [ref, size];
 };
 
-/** 커밋별 추가·삭제 막대. 커밋을 누르면 그 시점의 구조를 본다. */
+/** 커밋별 추가·삭제·이동 막대. 커밋을 누르면 그 시점의 구조를 본다. */
 const TimelineChart = ({ commits, selection, showCommitIds, onSelect }) => {
   const [ref, { width, height }] = useElementSize();
   const chartRef = useRef(null);
@@ -30,7 +30,7 @@ const TimelineChart = ({ commits, selection, showCommitIds, onSelect }) => {
   const bottom = showCommitIds ? LABEL_SPACE : 10;
   const half = Math.max(10, (height - PAD_TOP - bottom) / 2);
   const zeroY = PAD_TOP + half;
-  const maxBar = commits.reduce((max, c) => Math.max(max, c.added, c.deleted), 1);
+  const maxBar = commits.reduce((max, c) => Math.max(max, c.added + c.moved, c.deleted), 1);
   const step = getStep(count, width);
   const barWidth = Math.max(1, Math.min(24, step ? step * 0.36 : 24));
   const labelEvery = getLabelEvery(count, width);
@@ -79,7 +79,8 @@ const TimelineChart = ({ commits, selection, showCommitIds, onSelect }) => {
     <>
       {commits.map((commit, index) => (
         <g key={commit.oid}>
-          <rect x={xFor(index) - barWidth / 2} y={zeroY - barHeight(commit.added)} width={barWidth} height={barHeight(commit.added)} fill="var(--app-success)" />
+          <rect x={xFor(index) - barWidth / 2} y={zeroY - barHeight(commit.moved)} width={barWidth} height={barHeight(commit.moved)} fill="var(--app-moved)" />
+          <rect x={xFor(index) - barWidth / 2} y={zeroY - barHeight(commit.moved) - barHeight(commit.added)} width={barWidth} height={barHeight(commit.added)} fill="var(--app-success)" />
           <rect x={xFor(index) - barWidth / 2} y={zeroY} width={barWidth} height={barHeight(commit.deleted)} fill="var(--app-danger)" />
           {showCommitIds && (count - 1 - index) % labelEvery === 0 && (
             <text x={xFor(index)} y={height - bottom + 12} fill="var(--panel-muted)" fontSize="10" textAnchor="end" transform={`rotate(-45 ${xFor(index)} ${height - bottom + 12})`}>
@@ -133,6 +134,7 @@ const TimelineChart = ({ commits, selection, showCommitIds, onSelect }) => {
           <span className="muted">{hoveredCommit.message || '(메시지 없음)'}</span>
           <span>커밋 실행자: <b>{hoveredCommit.executor}</b></span>
           <span>추가 <b style={{ color: 'var(--app-success)' }}>+{hoveredCommit.added}</b> · 삭제 <b style={{ color: 'var(--app-danger)' }}>-{hoveredCommit.deleted}</b></span>
+          {hoveredCommit.moved > 0 && <span>이동 <b style={{ color: 'var(--app-moved)' }}>{hoveredCommit.moved}</b>줄</span>}
           <span>직전 대비 <b>{formatSigned(hoveredCommit.added - hoveredCommit.deleted)}</b></span>
         </div>
       )}

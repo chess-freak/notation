@@ -3,8 +3,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { analyzeSnapshot, CodeAnalyzer, createPathFilter } from '@notation/core';
 import { buildComparisonView, filterByDirectory, listDirectories } from '../src/features/view/buildView';
 import { COLLAPSE_AT, MAX_WIDTH, MIN_WIDTH, resizeSidebar } from '../src/features/sidebar/sidebarSize';
-import { nameFromFolder, nameFromUrl, nameFromZip } from '../src/services/projectName';
-import { nextSelection, pickSelection } from '../src/features/repository/pickSelection';
+import { nameFromFiles, nameFromFolder, nameFromUrl, nameFromZip } from '../src/services/projectName';
+import { findMatches, splitByQuery } from '../src/features/analysis-result/source/findMatches';
+import { highlightLines, markSegments } from '../src/features/analysis-result/source/highlight';
+import { pickSlots, toSelection } from '../src/features/repository/pickSelection';
 import { readViewParams, writeViewParams } from '../src/services/viewParams';
 import { EDGE, getIndexAt, getLabelEvery, getStep, getX, LABEL_STEP } from '../src/features/timeline/timelineScale';
 
@@ -37,9 +39,59 @@ describe('비교 화면', () => {
     expect(view.classes.find((c) => c.name === 'Service').fields).toHaveLength(1);
   });
 
-  it('전체 보기는 바뀌지 않은 클래스도 담는다', async () => {
+  it('전체 보기는 바뀌지 않은 클래스도 멤버까지 담는다', async () => {
     const view = buildComparisonView(await snapshot(files), await snapshot(changed), { showAll: true });
     expect(view.diagram.map((c) => c.name).sort()).toEqual(['Extra', 'Order', 'Other', 'Service']);
+    expect(view.diagram.find((c) => c.name === 'Service').fields).toHaveLength(1);
+  });
+
+  it('예측 클래스는 새로 쓴 것, 뺀 것, 구현된 것을 구별한다', async () => {
+    const view = buildComparisonView(
+      await snapshot({ 'a/A.java': 'class A extends Base {}', 'a/B.java': 'class B extends Old {}', 'a/C.java': 'class C extends Later {}' }),
+      await snapshot({ 'a/A.java': 'class A extends Base {}', 'a/B.java': 'class B extends Fresh {}', 'a/C.java': 'class C extends Later {}', 'a/Later.java': 'class Later {}' }),
+    );
+    expect(view.marks.get('Fresh')).toBe('added');
+    expect(view.marks.get('Old')).toBe('removed');
+    expect(view.marks.has('Base')).toBe(false);
+    expect(view.marks.has('Later')).toBe(true);
+    expect(view.diagram.find((c) => c.name === 'Later').note).toBe('예측→구현');
+    expect(view.diagram.find((c) => c.name === 'B').parents.sort()).toEqual(['Fresh', 'Old']);
+  });
+
+  it('구현을 지우고도 계속 쓰면 상자 하나에 구현→예측으로 표시한다', async () => {
+    const user = 'class A extends X {}';
+    const view = buildComparisonView(
+      await snapshot({ 'a/A.java': user, 'a/X.java': 'class X { private int n; }' }),
+      await snapshot({ 'a/A.java': user }),
+    );
+    expect(view.diagram.map((c) => c.name).sort()).toEqual(['A', 'X']);
+    expect(view.marks.get('X')).toBe('lost');
+    expect(view.diagram.find((c) => c.name === 'X').note).toBe('구현→예측');
+    expect(view.diagram.find((c) => c.name === 'A').parents).toEqual(['X']);
+  });
+
+  it('파일만 옮긴 클래스는 상자 하나로 그린다', async () => {
+    const view = buildComparisonView(
+      await snapshot({ 'a/Item.java': 'class Item {}' }),
+      await snapshot({ 'b/Item.java': 'class Item {}' }),
+    );
+    expect(view.diagram.map((c) => c.name)).toEqual(['Item']);
+    expect(view.marks.get('Item')).toBe('previous');
+    expect(view.comparison.moved).toHaveLength(1);
+    expect(view.comparison.added).toEqual([]);
+  });
+
+  it('옮기면서 고친 클래스도 옛 멤버가 절반 이상이면 묶고, 아니면 따로 둔다', async () => {
+    const before = await snapshot({ 'a/Item.java': 'class Item { int id; int size; }' });
+    const edited = buildComparisonView(before, await snapshot({ 'b/Item.java': 'class Item { int id; int a; int b; int c; }' }));
+    expect(edited.diagram.map((c) => c.name)).toEqual(['Item']);
+    expect(edited.marks.get('Item')).toBe('previous');
+    expect(edited.diagram[0].note).toBe('수정');
+    expect(edited.changes.get('Item').length).toBeGreaterThan(0);
+
+    const other = buildComparisonView(before, await snapshot({ 'b/Item.java': 'class Item { String label; }' }));
+    expect(other.comparison.moved).toEqual([]);
+    expect(other.diagram).toHaveLength(2);
   });
 
   it('폴더 필터는 개수와 그림에 함께 적용한다', async () => {
@@ -61,18 +113,25 @@ describe('비교 화면', () => {
   });
 });
 
-describe('볼 커밋', () => {
-  const commits = [{ oid: 'ccc333' }, { oid: 'bbb222' }, { oid: 'aaa111' }];
+describe('커밋 검색 칸', () => {
+  const commits = [{ oid: 'ccc3' }, { oid: 'bbb2' }, { oid: 'aaa1' }];
 
-  it('주소에 없거나 잘못된 커밋이면 최신 커밋을 본다', () => {
-    expect(pickSelection(commits, 'ccc333')).toEqual(['ccc333']);
-    expect(pickSelection(commits, 'ccc333', { commit: '', compare: '' })).toEqual(['ccc333']);
-    expect(pickSelection(commits, 'ccc333', { commit: 'zzz' })).toEqual(['ccc333']);
+  it('주소의 값으로 칸을 채운다', () => {
+    expect(pickSlots(commits, 'ccc3', {})).toEqual(['', '']);
+    expect(pickSlots(commits, 'ccc3', { commit: 'ccc3' })).toEqual(['', '']);
+    expect(pickSlots(commits, 'ccc3', { commit: 'bbb' })).toEqual(['bbb2', '']);
+    expect(pickSlots(commits, 'ccc3', { compare: 'aaa' })).toEqual(['', 'aaa1']);
+    expect(pickSlots(commits, 'ccc3', { commit: 'bbb', compare: 'aaa' })).toEqual(['aaa1', 'bbb2']);
+    expect(pickSlots(commits, 'ccc3', { commit: 'zzz', compare: 'zzz' })).toEqual(['', '']);
   });
 
-  it('짧은 ID 를 받고, 비교 대상은 앞에 둔다', () => {
-    expect(pickSelection(commits, 'ccc333', { commit: 'bbb', compare: 'aaa' })).toEqual(['aaa111', 'bbb222']);
-    expect(pickSelection(commits, 'ccc333', { commit: 'bbb', compare: 'bbb' })).toEqual(['bbb222']);
+  it('첫째 칸은 비면 최신이고, 둘째를 채우면 오래된 쪽을 기준으로 비교한다', () => {
+    expect(toSelection(['', ''], commits, 'ccc3')).toEqual(['ccc3']);
+    expect(toSelection(['', 'bbb2'], commits, 'ccc3')).toEqual(['bbb2', 'ccc3']);
+    expect(toSelection(['bbb2', ''], commits, 'ccc3')).toEqual(['bbb2']);
+    expect(toSelection(['ccc3', 'aaa1'], commits, 'ccc3')).toEqual(['aaa1', 'ccc3']);
+    expect(toSelection(['bbb2', 'bbb2'], commits, 'ccc3')).toEqual(['bbb2']);
+    expect(toSelection(['', ''], [], undefined)).toEqual([]);
   });
 });
 
@@ -99,23 +158,29 @@ describe('공유 주소', () => {
   });
 });
 
-describe('비교 선택', () => {
-  const ageRank = (oid) => ['d', 'c', 'b', 'a'].indexOf(oid);
-  const pick = (selection, oid, lastPicked) => nextSelection(selection, oid, { compare: true, lastPicked, ageRank });
+describe('소스에서 찾기', () => {
+  it('대소문자 없이 줄을 찾고, 일치한 부분을 나눈다', () => {
+    expect(findMatches(['class A {', '  a(): void', '}'], 'A')).toEqual([0, 1]);
+    expect(findMatches(['x'], '')).toEqual([]);
+    expect(splitByQuery('a(b) A(B)', 'a(')).toEqual(['', 'a(', 'b) ', 'A(', 'B)']);
+  });
+});
 
-  it('두 개까지 고르고, 셋째는 먼저 고른 것을 대신한다', () => {
-    expect(pick(['c'], 'a', 'c')).toEqual(['a', 'c']);
-    expect(pick(['a', 'c'], 'd', 'a')).toEqual(['a', 'd']);
-    expect(pick(['a', 'c'], 'd', 'c')).toEqual(['c', 'd']);
+describe('구문 강조', () => {
+  const text = (line) => line.map((s) => s.text).join('');
+
+  it('여러 줄에 걸친 조각도 줄마다 색을 유지한다', () => {
+    const lines = highlightLines('/* a\r\n b */\nconst x = 1;', 'js');
+    expect(lines.map(text)).toEqual(['/* a', ' b */', 'const x = 1;']);
+    expect(lines[1][0].className).toContain('hljs-comment');
+    expect(lines[2][0]).toMatchObject({ text: 'const', className: 'hljs-keyword' });
   });
 
-  it('고른 것을 다시 누르면 빼고, 마지막 하나는 남긴다', () => {
-    expect(pick(['a', 'c'], 'a', 'c')).toEqual(['c']);
-    expect(pick(['c'], 'c', 'c')).toEqual(['c']);
-  });
-
-  it('비교가 아니면 하나만 본다', () => {
-    expect(nextSelection(['a', 'c'], 'd', { compare: false, ageRank })).toEqual(['d']);
+  it('모르는 확장자는 그대로 보여 주고, 찾은 글자는 조각을 넘어 표시한다', () => {
+    expect(highlightLines('a b', 'txt')).toEqual([[{ text: 'a b', className: '' }]]);
+    const marked = markSegments([{ text: 'con', className: 'k' }, { text: 'st x', className: '' }], 'nst');
+    expect(marked.filter((s) => s.marked).map((s) => s.text)).toEqual(['n', 'st']);
+    expect(text(marked)).toBe('const x');
   });
 });
 
@@ -167,5 +232,6 @@ describe('projectName', () => {
     expect(nameFromFolder('parent/repo/')).toBe('repo');
     expect(nameFromFolder('')).toBe('');
     expect(nameFromZip('My.Project.ZIP')).toBe('My.Project');
+    expect(nameFromFiles([{ webkitRelativePath: 'work/repo/a.js' }, { webkitRelativePath: 'work/repo/.git/HEAD' }])).toBe('repo');
   });
 });

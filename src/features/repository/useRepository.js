@@ -1,23 +1,26 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeSnapshot, createPathFilter } from '@notation/core';
 import { cloneRepository, openLocalRepository } from '../../services/repository';
 import { GitHistoryAnalyzer } from '../../services/GitHistoryAnalyzer';
 import { readHistory, writeHistory } from '../../services/historyCache';
-import { nextSelection, pickSelection } from './pickSelection';
+import { nameFromFiles, nameFromUrl } from '../../services/projectName';
+import { pickSlots, toSelection } from './pickSelection';
 
 const CACHED_SNAPSHOTS = 6;
 
 /** 열려 있는 저장소와 고른 커밋. 고른 커밋이 둘이면 [기준, 대상] 이다. */
-export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => {
+export const useRepository = ({ analyzer, pathFilter, initialUrl = '', onSnapshot, onError }) => {
   const [state, setState] = useState(null);
   const [opening, setOpening] = useState('');
-  const [selection, setSelection] = useState([]);
+  /** 여는 중인 저장소의 이름. 다 읽기 전에 먼저 보여 준다. */
+  const [openingName, setOpeningName] = useState(() => nameFromUrl(initialUrl));
+  /** 커밋 검색 칸 두 개의 값 */
+  const [slots, setSlots] = useState(['', '']);
   const [loaded, setLoaded] = useState(null);
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState({ raw: null, status: '' });
   const generation = useRef(0);
   const snapshots = useRef(new Map());
-  const lastPicked = useRef(null);
   // 콜백이 바뀌어도 다시 분석하지 않는다.
   const callbacks = useRef({});
   useEffect(() => { callbacks.current = { onSnapshot, onError }; });
@@ -26,10 +29,11 @@ export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => 
     generation.current += 1;
     snapshots.current = new Map();
     setState(null);
-    setSelection([]);
+    setSlots(['', '']);
     setLoaded(null);
     setLoading(false);
     setOpening('');
+    setOpeningName('');
     setHistory({ raw: null, status: '' });
   }, []);
 
@@ -37,7 +41,7 @@ export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => 
   const readBranch = async (repo, branch, wanted) => {
     const head = await repo.resolve(branch);
     const commits = await repo.log(head);
-    return { head, commits, selection: pickSelection(commits, head, wanted) };
+    return { head, commits, slots: pickSlots(commits, head, wanted) };
   };
 
   /** 성공하면 `true` */
@@ -45,6 +49,7 @@ export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => 
     generation.current += 1;
     const current = generation.current;
     setOpening('Git 저장소를 여는 중');
+    setOpeningName(typeof source === 'string' ? nameFromUrl(source) : nameFromFiles(source));
     try {
       const repo = typeof source === 'string'
         ? await cloneRepository(source, branch, (message) => current === generation.current && setOpening(message))
@@ -56,13 +61,16 @@ export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => 
       setLoaded(null);
       setHistory({ raw: null, status: '' });
       setState({ repo, branch, branches, head: view.head, commits: view.commits });
-      setSelection(view.selection);
+      setSlots(view.slots);
       return true;
     } catch (error) {
       if (current === generation.current) callbacks.current.onError(`저장소를 열지 못했습니다: ${error.message}`);
       return false;
     } finally {
-      if (current === generation.current) setOpening('');
+      if (current === generation.current) {
+        setOpening('');
+        setOpeningName('');
+      }
     }
   };
 
@@ -74,7 +82,7 @@ export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => 
       if (current !== generation.current) return;
       setState((prev) => ({ ...prev, branch, head: view.head, commits: view.commits }));
       setHistory({ raw: null, status: '' });
-      setSelection(view.selection);
+      setSlots(view.slots);
     } catch (error) {
       callbacks.current.onError(`브랜치를 열지 못했습니다: ${error.message}`);
     } finally {
@@ -84,6 +92,8 @@ export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => 
 
   const repo = state?.repo;
   const head = state?.head;
+  const commits = state?.commits;
+  const selection = useMemo(() => toSelection(slots, commits ?? [], head), [slots, commits, head]);
 
   // 구조를 먼저 보여 주고, 히스토리는 뒤에서 분석한다.
   useEffect(() => {
@@ -147,19 +157,20 @@ export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => 
     return () => { stale = true; };
   }, [repo, analyzer, selection, pathFilter]);
 
-  /** `compare` 면 지금 보는 커밋에 비교 대상을 더하거나 뺀다. */
-  const select = useCallback((oid, compare = false) => {
-    const order = (id) => state.commits.findIndex((c) => c.oid === id);
-    const next = nextSelection(selection, oid, { compare, lastPicked: lastPicked.current, ageRank: order });
-    if (next.includes(oid)) lastPicked.current = oid;
-    setSelection(next);
-  }, [state, selection]);
+  const setSlot = useCallback((index, oid) => {
+    // 첫째 칸에 최신 커밋을 고르면 '' 로 두어, 새 커밋이 생겨도 최신을 따라간다.
+    const next = index === 0 && oid === state?.head ? '' : oid;
+    setSlots((prev) => prev.map((value, i) => (i === index ? next : value)));
+  }, [state]);
 
   return {
     repo,
+    name: openingName || (repo?.name ?? ''),
     branch: state?.branch,
     branches: state?.branches ?? [],
-    commits: state?.commits ?? [],
+    commits: commits ?? [],
+    head,
+    slots,
     selection,
     /** 지금 고른 커밋의 분석이 끝난 결과 */
     loaded: loaded?.selection === selection ? loaded : null,
@@ -169,6 +180,6 @@ export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => 
     open,
     close,
     changeBranch,
-    select,
+    setSlot,
   };
 };

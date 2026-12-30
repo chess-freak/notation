@@ -86,8 +86,7 @@ const App = () => {
     endCommit: initialView.endCommit,
   });
   const [showCommitIds, setShowCommitIds] = useState(initialView.showCommitIds);
-  const [showAll, setShowAll] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [showAll, setShowAll] = useState(true);
   const [classQuery, setClassQuery] = useState('');
   const [staticFailed, setStaticFailed] = useState([]);
   const [zipName, setZipName] = useState('');
@@ -95,6 +94,7 @@ const App = () => {
   const repository = useRepository({
     analyzer,
     pathFilter,
+    initialUrl: isQueryableRepoUrl(initialView.repoUrl) ? initialView.repoUrl : '',
     onSnapshot: (snapshot) => {
       setCurrentClasses(snapshot.classes);
       setStaticFailed(snapshot.failedFiles);
@@ -105,9 +105,9 @@ const App = () => {
   const comparing = selection.length === 2;
 
   // 직접 입력한 코드와 샘플은 이름이 없다.
-  const projectName = repo?.name ?? zipName;
+  const projectName = repository.name || zipName;
   useEffect(() => {
-    document.title = projectName || 'notation';
+    document.title = projectName ? `notation | ${projectName}` : 'notation';
   }, [projectName]);
 
   // 구조 보기와 비교 보기가 같은 화면을 쓴다.
@@ -155,18 +155,8 @@ const App = () => {
     [allCommits, filters, directory],
   );
 
-  // 비교는 끝낼 때까지 이어진다. 그동안 고르는 커밋은 비교 대상이 된다.
-  const compareMode = adding || comparing;
-  const selectCommit = (oid, addToCompare) => {
-    const compare = Boolean(addToCompare) || compareMode;
-    repository.select(oid, compare);
-    setAdding(compare);
-  };
-
-  const endCompare = () => {
-    setAdding(false);
-    repository.select(selection.at(-1));
-  };
+  // 타임라인에서 누르면 첫째 칸을, Shift+클릭하면 둘째 칸을 채운다.
+  const selectCommit = (oid, second) => repository.setSlot(second ? 1 : 0, oid);
 
   const updateFilters = (updates) => setFilters((prev) => ({
     ...prev,
@@ -183,8 +173,7 @@ const App = () => {
   const resetRepositoryView = () => {
     setDirectory('');
     setFilters({ executors: [], startCommit: '', endCommit: '' });
-    setShowAll(false);
-    setAdding(false);
+    setShowAll(true);
     setPathFilter({ paths: [], exclude: [] });
   };
 
@@ -215,8 +204,10 @@ const App = () => {
 
   const handleZip = async (event) => {
     leaveRepository();
+    // 분석이 끝나기 전에 이름부터 보여 주고, 실패하면 지운다.
+    setZipName(nameFromZip(event.target.files?.[0]?.name ?? ''));
     const fileName = await handleZipUpload(event);
-    if (fileName) setZipName(nameFromZip(fileName));
+    setZipName(fileName ? nameFromZip(fileName) : '');
   };
 
   const handleLoadSample = () => {
@@ -347,16 +338,13 @@ const App = () => {
               {(repo || directories.length > 0 || repository.opening) && (
                 <NavSection title={repo ? 'Git 비교' : '폴더'} note={summary}>
                   <RepoPanel
-                    repository={{ ...repository, select: selectCommit }}
+                    repository={repository}
                     directory={directory}
                     directories={directories}
                     onDirectoryChange={handleChangeDirectory}
                     comparison={view.comparison}
                     showAll={showAll}
                     onShowAllChange={setShowAll}
-                    compareMode={compareMode}
-                    onStartCompare={() => setAdding(true)}
-                    onEndCompare={endCompare}
                     executorOptions={history.raw?.executors ?? []}
                     executors={filters.executors}
                     onExecutorsChange={(executors) => updateFilters({ executors })}

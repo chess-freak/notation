@@ -19,6 +19,8 @@ const AppStyles = () => (
       --app-danger: #ef4444;
       --app-success: #10b981;
       --app-warning: #f59e0b;
+      /* 옮긴 것 */
+      --app-moved: #ea580c;
       --app-info: #6366f1;
       --app-link-bg: #eff6ff;
       --app-link-text: #2563eb;
@@ -39,18 +41,32 @@ const AppStyles = () => (
     }
     /* 현대적인 커스텀 스크롤바 */
     ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
+      width: 10px;
+      height: 10px;
     }
+    /* 둥근 모서리에 잘려 보이지 않게, 바탕을 없애고 양 끝을 모서리만큼 띄운다. */
     ::-webkit-scrollbar-track {
-      background: var(--app-surface-2);
+      background: transparent;
+    }
+    ::-webkit-scrollbar-track:vertical {
+      margin: var(--control-radius) 0;
+    }
+    ::-webkit-scrollbar-track:horizontal {
+      margin: 0 var(--control-radius);
+    }
+    ::-webkit-scrollbar-corner {
+      background: transparent;
     }
     ::-webkit-scrollbar-thumb {
       background: color-mix(in srgb, var(--app-primary) 30%, var(--app-muted));
+      background-clip: content-box;
+      border: 2px solid transparent;
       border-radius: 10px;
+      min-height: 32px;
     }
     ::-webkit-scrollbar-thumb:hover {
       background: color-mix(in srgb, var(--app-primary) 50%, var(--app-muted));
+      background-clip: content-box;
     }
     .panel-layout-icon-button,
     .react-flow__controls,

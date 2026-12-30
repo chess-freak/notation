@@ -11,6 +11,10 @@
 .class-diagram .class-box.added { border: 2px solid var(--app-success); }
 .class-diagram .class-box.removed { border: 2px dashed var(--app-danger); }
 .class-diagram .class-box.changed { border: 2px solid var(--app-warning); }
+.class-diagram .class-box.previous { border: 2px solid var(--app-moved); }
+.class-diagram .class-box.lost { border: 2px dashed var(--app-moved); }
+.class-diagram .class-box.previous header, .class-diagram .class-box.lost header { background: color-mix(in srgb, var(--app-moved) 22%, transparent); }
+.class-diagram .class-box.external.added { border-style: dashed; }
 .class-diagram .class-box.added header { background: color-mix(in srgb, var(--app-success) 22%, transparent); }
 .class-diagram .class-box.removed header { background: color-mix(in srgb, var(--app-danger) 22%, transparent); }
 .class-diagram .class-box.changed header { background: color-mix(in srgb, var(--app-warning) 22%, transparent); }
@@ -20,5 +24,12 @@
 .class-diagram .diagram-message { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--panel-muted); font-weight: 700; pointer-events: none; }
 /* index.html 의 전역 button 여백이 아이콘을 가리지 않게 되돌린다. */
 .class-diagram .react-flow__controls-button { padding: 4px; border-width: 0 0 1px; border-radius: 0; }
+/* 미니맵 뒤의 다이어그램이 비쳐 보이게 하고, 가리키면 또렷해진다. */
+.class-diagram .react-flow__minimap { opacity: 0.6; transition: opacity 0.2s; }
+.class-diagram .react-flow__minimap:hover { opacity: 0.95; }
+/* 펼쳤을 때는 미니맵의 오른쪽 위 모서리에, 접었을 때는 그 자리의 아래 모서리에 둔다. */
+.class-diagram .diagram-map-toggle { margin: 0 15px 15px 0; z-index: 6; }
+.class-diagram .diagram-map-toggle.open { margin: 0 17px 139px 0; }
+.class-diagram .diagram-map-toggle button { width: 24px; height: 24px; margin: 0; padding: 0; border: 1px solid var(--panel-border); border-radius: var(--control-radius); background: var(--panel-bg); color: var(--panel-muted); cursor: pointer; }
 /* 좁은 화면에서는 미니맵이 다이어그램을 가린다. */
-@media (max-width: 720px) { .class-diagram .react-flow__minimap { display: none; } }
+@media (max-width: 720px) { .class-diagram .react-flow__minimap, .class-diagram .diagram-map-toggle { display: none; } }
