@@ -1,0 +1,309 @@
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background: rgba(15, 23, 42, 0.55);
+  animation: modal-fade 0.18s ease-out;
+}
+
+.modal-dialog {
+  width: 100%;
+  max-height: min(85vh, 85dvh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--control-radius);
+  background: var(--panel-bg);
+  color: var(--panel-text);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.28);
+  text-align: left;
+  outline: none;
+  animation: modal-rise 0.18s ease-out;
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--panel-gap);
+  padding: 16px 16px 14px 20px;
+}
+
+.modal-title {
+  margin: 0;
+  color: var(--panel-text);
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.modal-description {
+  color: var(--panel-muted);
+  font-size: 0.875rem;
+  word-break: keep-all;
+}
+
+.modal-fixed {
+  padding: 0 20px 14px;
+}
+
+.modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 20px 20px;
+  scrollbar-width: none;
+}
+
+.modal-body::-webkit-scrollbar {
+  display: none;
+}
+
+/* 분석 시작: 탭을 옮겨도 창 높이가 흔들리지 않게 한다. */
+.analysis-body {
+  height: min(360px, 52dvh);
+  display: flex;
+  flex-direction: column;
+  gap: var(--panel-section-gap);
+  font-size: 0.875rem;
+}
+
+.modal-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--control-radius);
+  background: var(--panel-bg-2);
+}
+
+.modal-tab {
+  min-height: var(--control-height-md);
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--control-radius) - 3px);
+  background: transparent;
+  color: var(--panel-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.modal-tab[aria-selected='true'] {
+  border-color: var(--panel-border);
+  background: var(--panel-bg);
+  color: var(--app-primary);
+  box-shadow: var(--control-shadow);
+}
+
+.code-input {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--panel-gap);
+}
+
+.code-input-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--panel-gap);
+}
+
+.code-input-language {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.code-input-language .app-select {
+  width: auto;
+}
+
+.code-input .app-textarea {
+  flex: 1;
+  resize: none;
+}
+
+.code-input-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modal-label {
+  font-weight: 700;
+}
+
+.modal-url {
+  display: flex;
+  gap: 8px;
+}
+
+.modal-url .app-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.modal-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--panel-gap);
+  color: var(--panel-muted);
+  font-size: 0.75rem;
+}
+
+.modal-divider::before,
+.modal-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--panel-border);
+}
+
+/* 투명한 파일 입력이 영역 전체를 덮어, 어디를 눌러도 선택창이 열린다. */
+.file-drop {
+  position: relative;
+  flex: 1;
+  min-height: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 16px;
+  border: 1px dashed var(--panel-border);
+  border-radius: var(--control-radius);
+  background: var(--panel-bg-2);
+  text-align: center;
+  word-break: keep-all;
+}
+
+.file-drop:hover,
+.file-drop:focus-within {
+  border-color: var(--app-primary);
+}
+
+.file-drop input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file-drop input::file-selector-button {
+  cursor: pointer;
+}
+
+.file-drop:has(input:disabled) {
+  opacity: 0.45;
+}
+
+.file-drop input:disabled {
+  cursor: not-allowed;
+}
+
+.modal-hint {
+  color: var(--panel-muted);
+  font-size: 0.75rem;
+  word-break: keep-all;
+}
+
+.modal-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--panel-muted);
+  font-size: 0.75rem;
+}
+
+.modal-progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--app-primary);
+}
+
+.modal-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modal-options .app-btn {
+  min-height: var(--control-height-lg);
+  justify-content: space-between;
+}
+
+.modal-option-meta {
+  color: var(--panel-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+/* 좁은 화면에서는 사이드바처럼 아래에서 올라오는 시트로 연다. */
+@media (max-width: 720px) {
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal-dialog {
+    max-width: none !important;
+    max-height: 92dvh;
+    border-width: 1px 0 0;
+    border-radius: var(--control-radius) var(--control-radius) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation-name: modal-sheet;
+  }
+
+  .analysis-body {
+    height: min(460px, 62dvh);
+  }
+
+  .code-input-actions .app-btn {
+    flex: 1;
+    min-height: var(--control-height-lg);
+  }
+
+  /* 16px 보다 작으면 iOS 가 입력할 때 화면을 확대한다. */
+  .modal-dialog .app-input,
+  .modal-dialog .app-select,
+  .modal-dialog .app-textarea {
+    font-size: 1rem;
+  }
+}
+
+@keyframes modal-fade {
+  from { opacity: 0; }
+}
+
+@keyframes modal-rise {
+  from { transform: translateY(8px); }
+}
+
+@keyframes modal-sheet {
+  from { transform: translateY(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .modal-dialog {
+    animation: none;
+  }
+}

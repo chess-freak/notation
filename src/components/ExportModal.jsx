@@ -3,19 +3,25 @@ import Modal from './Modal';
 
 const ExportModal = ({ isOpen, onClose, onExportData, onExportPng }) => {
   if (!isOpen) return null;
+  const options = [
+    ['Mermaid', '.mmd', () => onExportData('mmd')],
+    ['이미지', '.png', onExportPng],
+    ['PlantUML', '.puml', () => onExportData('puml')],
+    ['Graphviz', '.dot', () => onExportData('dot')],
+  ];
   return (
     <Modal
       onClose={onClose}
       maxWidth="420px"
       title="다이어그램 내보내기"
-      description="원하는 파일 형식을 선택하여 저장하세요."
-      align="center"
+      description="저장할 파일 형식을 선택하세요."
     >
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px' }}>
-        <button className='secondary-btn' onClick={() => { onExportData('mmd'); onClose(); }}>Mermaid (.mmd)</button>
-        <button className='secondary-btn' onClick={() => { onExportPng(); onClose(); }}>이미지 (.png)</button>
-        <button className='secondary-btn' onClick={() => { onExportData('puml'); onClose(); }}>PlantUML (.puml)</button>
-        <button className='secondary-btn' onClick={() => { onExportData('dot'); onClose(); }}>Graphviz (.dot)</button>
+      <div className="modal-options">
+        {options.map(([name, extension, run]) => (
+          <button key={extension} type="button" className="app-btn" onClick={() => { run(); onClose(); }}>
+            {name}<span className="modal-option-meta">{extension}</span>
+          </button>
+        ))}
       </div>
     </Modal>
   );

@@ -159,11 +159,12 @@ const AnalysisPanelWorkspace = (props) => {
         maxWidth="420px"
         title="추가할 패널을 선택하세요"
       >
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 10 }}>
+        <div className="modal-options">
           {Object.entries(PANEL_TYPES).map(([key, meta]) => (
             <button
               key={key}
-              className="secondary-btn"
+              type="button"
+              className="app-btn"
               onClick={() => {
                 addPanel(key);
                 setAddModalOpen(false);

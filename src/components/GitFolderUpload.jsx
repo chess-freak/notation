@@ -1,3 +1,5 @@
+import UploadProgress from './UploadProgress';
+
 const GitFolderUpload = ({ onUpload, onRemoteAnalyze, gitUrl, setGitUrl, isProcessing, processingStatus }) => {
   const handleChange = (e) => {
     const files = Array.from(e.target.files);
@@ -7,62 +9,32 @@ const GitFolderUpload = ({ onUpload, onRemoteAnalyze, gitUrl, setGitUrl, isProce
   };
 
   return (
-    <div style={{ padding: '30px', border: '2px dashed var(--panel-border)', borderRadius: 'var(--control-radius)', textAlign: 'center', backgroundColor: 'var(--panel-bg-2)', color: 'var(--panel-text)', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* 원격 저장소 섹션 */}
-      <div>
-          <p style={{ margin: '0 0 10px 0', fontSize: '1.1rem', fontWeight: 'bold' }}>방법 1: 원격 Git URL 입력</p>
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
-          <input 
+    <>
+      <form className="modal-field" onSubmit={(e) => { e.preventDefault(); if (!isProcessing && gitUrl) onRemoteAnalyze(gitUrl); }}>
+        <label className="modal-label" htmlFor="git-url">원격 저장소 URL</label>
+        <div className="modal-url">
+          <input
+            id="git-url"
             className="app-input"
-            style={{ width: '60%' }}
             placeholder="https://github.com/username/project.git"
             value={gitUrl}
             onChange={(e) => setGitUrl(e.target.value)}
           />
-          <button className="app-btn app-btn-primary" onClick={() => onRemoteAnalyze(gitUrl)} disabled={isProcessing || !gitUrl}>분석 시작</button>
+          <button type="submit" className="app-btn app-btn-primary" disabled={isProcessing || !gitUrl}>분석 시작</button>
         </div>
+      </form>
+
+      <div className="modal-divider">또는</div>
+
+      <div className="file-drop">
+        <strong>로컬 프로젝트 폴더 선택</strong>
+        <span className="modal-hint">최신 커밋의 구조를 보여 주고, 타임라인에서 지난 커밋을 고를 수 있습니다.</span>
+        <input type="file" webkitdirectory="true" aria-label="로컬 프로젝트 폴더 선택" onChange={handleChange} disabled={isProcessing} />
       </div>
+      <p className="modal-hint">브라우저 설정에 따라 .git 폴더가 빠질 수 있습니다. 분석이 안 되면 ZIP으로 압축해 업로드하세요.</p>
 
-      <hr style={{ width: '100%', border: '0', borderTop: '1px solid var(--panel-border)' }} />
-
-      {/* 로컬 폴더 섹션 */}
-      <div>
-        <p style={{ margin: '0 0 10px 0', fontSize: '1.1rem', fontWeight: 'bold' }}>방법 2: 로컬 프로젝트 폴더 선택</p>
-      <input 
-        type="file" 
-        webkitdirectory="true" 
-        onChange={handleChange} 
-        disabled={isProcessing}
-      />
-      <div style={{ fontSize: '12px', color: 'var(--panel-muted)', marginTop: '10px', lineHeight: '1.6' }}>
-        <p>* 최신 커밋의 구조를 보여 주고, 타임라인에서 지난 커밋을 고를 수 있습니다.</p>
-        <p style={{ color: 'var(--app-danger)', fontWeight: 'bold' }}>
-          주의: 브라우저 설정에 따라 .git 폴더가 무시될 수 있습니다.<br/>
-          분석이 안 될 경우 프로젝트를 .zip으로 압축하여 업로드하세요.
-        </p>
-      </div>
-      </div>
-
-      {isProcessing && processingStatus && (
-        <div style={{ marginTop: '10px' }}>
-          <div style={{ marginBottom: '5px', fontSize: '14px', color: 'var(--panel-muted)' }}>
-            {processingStatus.fileName}
-          </div>
-          <div style={{ width: '100%', backgroundColor: 'var(--panel-border)', borderRadius: '10px', height: '10px' }}>
-            <div 
-              style={{ 
-                width: `${(processingStatus.current / (processingStatus.total || 1)) * 100}%`, 
-                backgroundColor: 'var(--app-primary)', 
-                height: '100%', 
-                borderRadius: '10px',
-                transition: 'width 0.3s ease'
-              }} 
-            />
-          </div>
-        </div>
-      )}
-
-    </div>
+      {isProcessing && processingStatus && <UploadProgress status={processingStatus} />}
+    </>
   );
 };
 

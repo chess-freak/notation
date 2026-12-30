@@ -1,29 +1,17 @@
-import React from 'react';
+const TABS = [
+  ['input', '코드 입력'],
+  ['git', 'Git 저장소'],
+  ['zip', 'ZIP 업로드'],
+];
 
-const TabMenu = ({ activeTab, setActiveTab }) => {
-  const buttonStyle = (tab) => ({
-    padding: '10px 20px',
-    cursor: 'pointer',
-    border: 'none',
-    borderBottom: activeTab === tab ? '3px solid var(--app-primary)' : 'none',
-    color: 'var(--panel-text)',
-    background: 'transparent',
-    fontWeight: activeTab === tab ? 'bold' : 'normal'
-  });
-
-  return (
-    <div style={{ display: 'flex', gap: '5px', paddingBottom: '10px' }}>
-      <button onClick={() => setActiveTab('input')} style={buttonStyle('input')}>
-        코드 직접 입력
+const TabMenu = ({ activeTab, setActiveTab }) => (
+  <div className="modal-tabs" role="tablist">
+    {TABS.map(([key, label]) => (
+      <button key={key} type="button" role="tab" className="modal-tab" aria-selected={activeTab === key} onClick={() => setActiveTab(key)}>
+        {label}
       </button>
-      <button onClick={() => setActiveTab('git')} style={buttonStyle('git')}>
-        Git 저장소 (.git)
-      </button>
-      <button onClick={() => setActiveTab('zip')} style={buttonStyle('zip')}>
-        프로젝트 업로드 (Zip)
-      </button>
-    </div>
-  );
-};
+    ))}
+  </div>
+);
 
 export default TabMenu;

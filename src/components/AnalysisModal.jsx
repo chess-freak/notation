@@ -29,10 +29,10 @@ const AnalysisModal = ({
     <Modal
       onClose={onClose}
       title="프로젝트 분석 시작"
-      description="분석할 소스 코드의 소스를 선택해주세요."
+      description="분석할 코드를 가져올 방법을 선택하세요."
       fixedContent={<TabMenu activeTab={activeTab} setActiveTab={setActiveTab} />}
     >
-      <div>
+      <div className="analysis-body">
         {activeTab === 'zip' && (
           <ZipUpload isProcessing={isProcessing} processingStatus={processingStatus} onUpload={onZipUpload} />
         )}
