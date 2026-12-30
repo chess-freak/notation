@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { analyzeSnapshot } from '@notation/core';
+import { analyzeSnapshot, createPathFilter } from '@notation/core';
 import { cloneRepository, openLocalRepository } from '../../services/repository';
 import { GitHistoryAnalyzer } from '../../services/GitHistoryAnalyzer';
 import { readHistory, writeHistory } from '../../services/historyCache';
@@ -8,7 +8,7 @@ import { pickSelection } from './pickSelection';
 const CACHED_SNAPSHOTS = 6;
 
 /** 열려 있는 저장소와 고른 커밋. 고른 커밋이 둘이면 [기준, 대상] 이다. */
-export const useRepository = ({ analyzer, onSnapshot, onError }) => {
+export const useRepository = ({ analyzer, pathFilter, onSnapshot, onError }) => {
   const [state, setState] = useState(null);
   const [opening, setOpening] = useState('');
   const [selection, setSelection] = useState([]);
@@ -113,18 +113,21 @@ export const useRepository = ({ analyzer, onSnapshot, onError }) => {
   useEffect(() => {
     if (!repo || !analyzer || selection.length === 0) return undefined;
     let stale = false;
+    const selected = createPathFilter(pathFilter);
+    const filterKey = JSON.stringify(pathFilter);
     const read = (oid) => {
       const cache = snapshots.current;
-      if (!cache.has(oid)) {
+      const key = `${oid} ${filterKey}`;
+      if (!cache.has(key)) {
         const pending = repo.readSources(oid).then(async ({ files, tooLarge }) => {
-          const snapshot = await analyzeSnapshot(analyzer, files);
-          return { ...snapshot, failedFiles: [...snapshot.failedFiles, ...tooLarge] };
+          const snapshot = await analyzeSnapshot(analyzer, files.filter((file) => selected(file.path)));
+          return { ...snapshot, failedFiles: [...snapshot.failedFiles, ...tooLarge.filter(selected)] };
         });
-        cache.set(oid, pending);
-        pending.catch(() => cache.delete(oid));
+        cache.set(key, pending);
+        pending.catch(() => cache.delete(key));
         if (cache.size > CACHED_SNAPSHOTS) cache.delete(cache.keys().next().value);
       }
-      return cache.get(oid);
+      return cache.get(key);
     };
     setLoading(true);
     (async () => {
@@ -141,7 +144,7 @@ export const useRepository = ({ analyzer, onSnapshot, onError }) => {
       }
     })();
     return () => { stale = true; };
-  }, [repo, analyzer, selection]);
+  }, [repo, analyzer, selection, pathFilter]);
 
   /** `compare` 면 지금 보는 커밋에 비교 대상을 더한다. 오래된 쪽이 기준이다. */
   const select = useCallback((oid, compare = false) => {

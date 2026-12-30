@@ -6,6 +6,8 @@ export { analyzeProject, analyzeSnapshot } from './analyzeProject.ts';
 export type { SourceFile, Snapshot } from './analyzeProject.ts';
 export { compareSnapshots } from './compare.ts';
 export type { ClassChange, Change, Comparison } from './compare.ts';
+export { createPathFilter } from './pathFilter.ts';
+export type { PathPatterns } from './pathFilter.ts';
 export { toDiffDiagram } from './diffDiagram.ts';
 export type { DiffMark } from './diffDiagram.ts';
 export { LANGUAGE_CONFIG } from './languages.ts';

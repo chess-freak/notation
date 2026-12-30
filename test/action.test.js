@@ -208,6 +208,13 @@ describe('viewerUrl', () => {
     isPrivate: false, pullNumber: 7, base: 'a'.repeat(40), head: 'b'.repeat(40),
   };
 
+  it('paths 와 exclude 를 웹에 넘긴다', () => {
+    const url = viewerUrl({ ...target, paths: ['src/**'], exclude: ['**/*.{test,spec}.js', 'test/**'] });
+    expect(readViewParams(new URL(url).search)).toMatchObject({
+      paths: ['src/**'], exclude: ['**/*.{test,spec}.js', 'test/**'],
+    });
+  });
+
   it('PR 의 두 커밋을 비교하는 주소를 만든다', () => {
     expect(readViewParams(new URL(viewerUrl(target)).search)).toMatchObject({
       repoUrl: 'https://github.com/o/r.git', branch: 'pull/7/head', commit: target.head, compare: target.base,

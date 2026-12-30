@@ -10,12 +10,16 @@ const Commit = ({ commit }) => (
 /** 브랜치와 폴더, 그리고 지금 무엇을 보고 있는지를 보여 준다. */
 const RepoPanel = ({
   repository, directory, directories, onDirectoryChange, comparison, showAll, onShowAllChange,
-  adding, onAddingChange, failedFiles, onAction,
+  adding, onAddingChange, failedFiles, pathFilter, onClearPathFilter, onAction,
 }) => {
   const { repo, branch, branches, commits, selection, loading, opening, select, changeBranch } = repository;
   const chosen = selection.map((oid) => commits.find((c) => c.oid === oid)).filter(Boolean);
   const comparing = chosen.length === 2;
   const target = chosen.at(-1);
+  const patterns = [
+    ...pathFilter.paths.map((pattern) => `포함: ${pattern}`),
+    ...pathFilter.exclude.map((pattern) => `제외: ${pattern}`),
+  ];
 
   return (
     <section className="repo-panel">
@@ -58,6 +62,11 @@ const RepoPanel = ({
             <><strong>보는 중</strong><Commit commit={target} /></>
           )}
         </div>
+      )}
+      {repo && patterns.length > 0 && (
+        <span className="repo-note" title={patterns.join('\n')}>
+          링크의 경로 필터 적용 중 <button className="app-btn app-btn-sm" onClick={onClearPathFilter}>해제</button>
+        </span>
       )}
       {loading && <span className="repo-note">구조 분석 중...</span>}
       {opening && <span className="repo-note">{opening}</span>}

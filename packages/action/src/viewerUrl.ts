@@ -9,6 +9,8 @@ export interface ViewerTarget {
   pullNumber: number;
   base: string;
   head: string;
+  paths?: string[];
+  exclude?: string[];
 }
 
 /**
@@ -18,11 +20,15 @@ export interface ViewerTarget {
 export const viewerUrl = (target: ViewerTarget): string | undefined => {
   if (!target.viewerUrl || target.isPrivate || target.serverUrl !== 'https://github.com') return undefined;
   const url = new URL(target.viewerUrl);
-  url.search = new URLSearchParams({
+  const params = new URLSearchParams({
     repo: `${target.serverUrl}/${target.repository}.git`,
     branch: `pull/${target.pullNumber}/head`,
     commit: target.head,
     compare: target.base,
-  }).toString();
+  });
+  // 웹도 같은 파일만 비교해야 댓글의 숫자와 맞는다.
+  target.paths?.forEach((pattern) => params.append('paths', pattern));
+  target.exclude?.forEach((pattern) => params.append('exclude', pattern));
+  url.search = params.toString();
   return url.href;
 };

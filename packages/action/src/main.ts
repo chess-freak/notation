@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
-import { dirname, join, matchesGlob } from 'node:path';
+import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
-  analyzeSnapshot, CodeAnalyzer, compareSnapshots, isIgnoredPath, isSupportedPath, MAX_FILE_SIZE, type Snapshot,
+  analyzeSnapshot, CodeAnalyzer, compareSnapshots, createPathFilter, isIgnoredPath, isSupportedPath, MAX_FILE_SIZE, type Snapshot,
 } from '@notation/core';
 import { GitHubError, MARKER, upsertComment } from './comment.ts';
 import { findMergeBase, listFiles, readFiles } from './git.ts';
@@ -20,12 +20,9 @@ const input = (name: string) => process.env[`INPUT_${name.toUpperCase()}`]?.trim
 const patterns = (name: string) => input(name).split(/[\n,]/).map((p) => p.trim()).filter(Boolean);
 
 const readSnapshot = async (analyzer: CodeAnalyzer, cwd: string, commit: string): Promise<Snapshot> => {
-  const include = patterns('paths');
-  const exclude = patterns('exclude');
-  const matches = (path: string, list: string[]) => list.some((pattern) => matchesGlob(path, pattern));
+  const selected = createPathFilter({ paths: patterns('paths'), exclude: patterns('exclude') });
 
-  const files = listFiles(cwd, commit).filter(({ path }) => isSupportedPath(path) && !isIgnoredPath(path)
-    && (include.length === 0 || matches(path, include)) && !matches(path, exclude));
+  const files = listFiles(cwd, commit).filter(({ path }) => isSupportedPath(path) && !isIgnoredPath(path) && selected(path));
 
   // 너무 큰 파일을 조용히 빼면, 커져서 넘은 파일의 클래스가 삭제된 것처럼 보인다.
   const readable = files.filter((file) => file.size <= MAX_FILE_SIZE);
@@ -102,6 +99,8 @@ const main = async () => {
     pullNumber: pull.number,
     base,
     head: pull.head.sha,
+    paths: patterns('paths'),
+    exclude: patterns('exclude'),
   }) ?? runUrl();
   const body = `${MARKER}\n${renderSummary(comparison, { detailUrl })}`;
   await comment(pull.number, body, hasChanges);
