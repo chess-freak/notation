@@ -138,7 +138,7 @@ describe('커밋 검색 칸', () => {
 describe('공유 주소', () => {
   const view = {
     repoUrl: 'https://github.com/o/r', branch: 'HEAD', directory: 'src', executors: ['a', 'b'],
-    startCommit: '', endCommit: '', showCommitIds: true, commit: 'abc', compare: 'def',
+    branch2: 'dev', showCommitIds: true, commit: 'abc', compare: 'def',
   };
 
   it('쓴 값을 그대로 읽는다', () => {
@@ -149,8 +149,8 @@ describe('공유 주소', () => {
   });
 
   it('예전 링크의 이름도 읽는다', () => {
-    const read = readViewParams('?analysisType=gitHistory&gitUrl=https://github.com/o/r&authors=a&startCommit=1');
-    expect(read).toMatchObject({ repoUrl: 'https://github.com/o/r', executors: ['a'], startCommit: '1', largeTimeline: true });
+    const read = readViewParams('?analysisType=gitHistory&gitUrl=https://github.com/o/r&authors=a');
+    expect(read).toMatchObject({ repoUrl: 'https://github.com/o/r', executors: ['a'], largeTimeline: true });
   });
 
   it('토큰이 든 URL 은 남기지 않는다', () => {

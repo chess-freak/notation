@@ -1,20 +1,16 @@
 import { getPullNumber } from '../../services/repository';
-import CommitPicker from './CommitPicker';
+import BranchFilter from './BranchFilter';
+import CommitTimeline from './CommitTimeline';
 import ExecutorFilter from './ExecutorFilter';
 import './repoPanel.css';
 
 /** 브랜치와 폴더, 그리고 지금 무엇을 보고 있는지를 보여 준다. */
 const RepoPanel = ({
-  repository, directory, directories, onDirectoryChange, comparison, showAll, onShowAllChange,
-   executorOptions, executors, onExecutorsChange, failedFiles, pathFilter, onClearPathFilter, onAction,
+  repository, graph, range, onSelectCommit, directory, directories, onDirectoryChange, comparison, showAll, onShowAllChange,
+   executorOptions, executors, onExecutorsChange, failedFiles, pathFilter, onClearPathFilter,
 }) => {
-  const { repo, branch, branches, commits, head, slots, selection, loading, opening, setSlot, changeBranch } = repository;
+  const { repo, branch, branch2, branches, commits, selection, loading, opening, changeBranches } = repository;
   const comparing = selection.length === 2;
-  // 고른 결과가 바로 보이도록 모바일 메뉴를 닫는다.
-  const fill = (index, oid) => {
-    setSlot(index, oid);
-    if (oid) onAction();
-  };
   const patterns = [
     ...pathFilter.paths.map((pattern) => `포함: ${pattern}`),
     ...pathFilter.exclude.map((pattern) => `제외: ${pattern}`),
@@ -23,14 +19,13 @@ const RepoPanel = ({
   return (
     <section className="repo-panel">
       {repo && (
-        <label>
-          브랜치
-          <select className="app-select" value={branch} onChange={(e) => changeBranch(e.target.value)} disabled={Boolean(opening)}>
-            <option value="HEAD">HEAD</option>
-            {getPullNumber(branch) && <option value={branch}>PR #{getPullNumber(branch)}</option>}
-            {branches.map((name) => <option key={name} value={name}>{name}</option>)}
-          </select>
-        </label>
+        <BranchFilter
+          options={[...new Set(['HEAD', ...(getPullNumber(branch) ? [branch] : []), ...branches, ...(branch2 ? [branch2] : [])])]}
+          selected={[branch, branch2].filter(Boolean)}
+          labelOf={(name) => (getPullNumber(name) ? `PR #${getPullNumber(name)}` : name)}
+          disabled={Boolean(opening)}
+          onChange={changeBranches}
+        />
       )}
       {(directories.length > 0 || directory) && (
         <label>
@@ -42,17 +37,15 @@ const RepoPanel = ({
         </label>
       )}
       {repo && <ExecutorFilter options={executorOptions} selected={executors} onChange={onExecutorsChange} />}
-      {repo && ['커밋 1', '커밋 2'].map((label, index) => (
-        <CommitPicker
-          key={label}
-          label={label}
-          placeholder="비교할 커밋 검색"
+      {repo && (
+        <CommitTimeline
           commits={commits}
-          value={index === 0 ? slots[0] || head : slots[1]}
-          clearable={Boolean(slots[index])}
-          onChange={(oid) => fill(index, oid)}
+          heads={graph.heads}
+          selection={selection}
+          range={range}
+          onSelect={onSelectCommit}
         />
-      ))}
+      )}
       {comparing && comparison && (
         <span className="repo-counts">
           <b className="added">+{comparison.added.length}</b>

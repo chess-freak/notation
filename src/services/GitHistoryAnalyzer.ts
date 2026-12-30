@@ -194,14 +194,14 @@ export class GitHistoryAnalyzer {
     location: { dir: string; gitdir?: string },
     filters: GitHistoryFilters,
     onProgress?: (message: string) => void,
-    /** `ref` 는 분석을 시작할 커밋, `shouldStop` 은 필요 없어진 분석을 멈춘다. */
-    { ref, shouldStop }: { ref?: string; shouldStop?: () => boolean } = {},
+    /** `refs` 는 분석을 시작할 커밋들, `shouldStop` 은 필요 없어진 분석을 멈춘다. */
+    { refs, shouldStop }: { refs?: string[]; shouldStop?: () => boolean } = {},
   ): Promise<GitHistoryAnalysisResult> {
     // 압축된 객체를 커밋마다 다시 읽지 않도록 공유한다.
     const cache = {};
     const branches = await git.listBranches({ fs, ...location }).catch(() => []);
     const branch = filters.branch || 'HEAD';
-    const logs = await git.log({ fs, ...location, cache, ref: ref ?? branch, depth: 10000 });
+    const logs = (await Promise.all((refs ?? [branch]).map((ref) => git.log({ fs, ...location, cache, ref, depth: 10000 })))).flat();
     // isomorphic-git 은 갈라졌다 합쳐진 조상 커밋을 두 번 돌려줄 수 있다.
     const uniqueLogs = [...new Map(logs.map((entry) => [entry.oid, entry])).values()];
     const newestFirst = uniqueLogs.map((entry) => ({ ...entry.commit, oid: entry.oid }));

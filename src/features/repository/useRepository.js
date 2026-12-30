@@ -4,6 +4,7 @@ import { cloneRepository, openLocalRepository } from '../../services/repository'
 import { GitHistoryAnalyzer } from '../../services/GitHistoryAnalyzer';
 import { readHistory, writeHistory } from '../../services/historyCache';
 import { nameFromFiles, nameFromUrl } from '../../services/projectName';
+import { sortCommits } from '../timeline/commitGraph';
 import { pickSlots, toSelection } from './pickSelection';
 
 const CACHED_SNAPSHOTS = 6;
@@ -37,15 +38,18 @@ export const useRepository = ({ analyzer, pathFilter, initialUrl = '', onSnapsho
     setHistory({ raw: null, status: '' });
   }, []);
 
-  /** 브랜치의 커밋 목록을 읽고 볼 커밋을 정한다. */
-  const readBranch = async (repo, branch, wanted) => {
+  /** 브랜치들의 커밋을 합쳐 읽고 볼 커밋을 정한다. 커밋은 최신이 앞이다. */
+  const readBranches = async (repo, [branch, second], wanted) => {
     const head = await repo.resolve(branch);
-    const commits = await repo.log(head);
-    return { head, commits, slots: pickSlots(commits, head, wanted) };
+    // 함께 볼 브랜치가 없어졌어도 첫째 브랜치는 연다.
+    const head2 = second && second !== branch ? await repo.resolve(second).catch(() => '') : '';
+    const logs = [await repo.log(head), ...(head2 ? [await repo.log(head2)] : [])];
+    const commits = sortCommits(logs.flat()).reverse();
+    return { branch, branch2: head2 ? second : '', head, head2, commits, slots: pickSlots(commits, head, wanted) };
   };
 
   /** 성공하면 `true` */
-  const open = async (source, { branch = 'HEAD', commit, compare } = {}) => {
+  const open = async (source, { branch = 'HEAD', branch2 = '', commit, compare } = {}) => {
     generation.current += 1;
     const current = generation.current;
     setOpening('Git 저장소를 여는 중');
@@ -54,14 +58,15 @@ export const useRepository = ({ analyzer, pathFilter, initialUrl = '', onSnapsho
       const repo = typeof source === 'string'
         ? await cloneRepository(source, branch, (message) => current === generation.current && setOpening(message))
         : openLocalRepository(source);
-      const view = await readBranch(repo, branch, { commit, compare });
+      const view = await readBranches(repo, [branch, branch2], { commit, compare });
       const branches = await repo.branches().catch(() => []);
       if (current !== generation.current) return false;
       snapshots.current = new Map();
       setLoaded(null);
       setHistory({ raw: null, status: '' });
-      setState({ repo, branch, branches, head: view.head, commits: view.commits });
-      setSlots(view.slots);
+        const { slots: opened, ...shown } = view;
+      setState({ repo, branches, ...shown });
+      setSlots(opened);
       return true;
     } catch (error) {
       if (current === generation.current) callbacks.current.onError(`저장소를 열지 못했습니다: ${error.message}`);
@@ -74,15 +79,16 @@ export const useRepository = ({ analyzer, pathFilter, initialUrl = '', onSnapsho
     }
   };
 
-  const changeBranch = async (branch) => {
+  /** `names` 는 함께 볼 브랜치 하나나 둘이다. */
+  const changeBranches = async (names) => {
     const current = generation.current;
-    setOpening(`${branch} 브랜치를 여는 중`);
+    setOpening(`${names.join(', ')} 브랜치를 여는 중`);
     try {
-      const view = await readBranch(state.repo, branch);
+      const { slots: opened, ...view } = await readBranches(state.repo, names);
       if (current !== generation.current) return;
-      setState((prev) => ({ ...prev, branch, head: view.head, commits: view.commits }));
+      setState((prev) => ({ ...prev, ...view }));
       setHistory({ raw: null, status: '' });
-      setSlots(view.slots);
+        setSlots(opened);
     } catch (error) {
       callbacks.current.onError(`브랜치를 열지 못했습니다: ${error.message}`);
     } finally {
@@ -95,30 +101,33 @@ export const useRepository = ({ analyzer, pathFilter, initialUrl = '', onSnapsho
   const commits = state?.commits;
   const selection = useMemo(() => toSelection(slots, commits ?? [], head), [slots, commits, head]);
 
+  // 두 브랜치의 히스토리를 함께 분석해야 갈라진 커밋 사이도 볼 수 있다.
+  const tip = [head, state?.head2].filter(Boolean).join(' ');
+
   // 구조를 먼저 보여 주고, 히스토리는 뒤에서 분석한다.
   useEffect(() => {
     if (!repo) return undefined;
-    const cached = readHistory(repo.url, head);
+    const cached = readHistory(repo.url, tip);
     if (cached) {
-      setHistory({ raw: cached, status: `${cached.rawCommits.length}개 커밋` });
+      setHistory({ tip, raw: cached, status: `${cached.rawCommits.length}개 커밋` });
       return undefined;
     }
     let stopped = false;
     const filters = { repoUrl: repo.url, executors: [], directory: '', branch: 'HEAD', startCommit: '', endCommit: '' };
     GitHistoryAnalyzer.analyzeFs(
       repo.fs, repo.location, filters,
-      (message) => !stopped && setHistory((prev) => ({ ...prev, status: message })),
-      { ref: head, shouldStop: () => stopped },
+      (message) => !stopped && setHistory({ tip, raw: null, status: message }),
+      { refs: tip.split(' '), shouldStop: () => stopped },
     )
       .then(({ rawCommits, executors, directoryOptions }) => {
         if (stopped) return;
         const raw = { rawCommits, executors, directoryOptions };
-        writeHistory(repo.url, head, raw);
-        setHistory({ raw, status: `${rawCommits.length}개 커밋` });
+        writeHistory(repo.url, tip, raw);
+        setHistory({ tip, raw, status: `${rawCommits.length}개 커밋` });
       })
-      .catch((error) => !stopped && setHistory({ raw: null, status: `히스토리 분석 실패: ${error.message}` }));
+      .catch((error) => !stopped && setHistory({ tip, raw: null, status: `히스토리 분석 실패: ${error.message}` }));
     return () => { stopped = true; };
-  }, [repo, head]);
+  }, [repo, tip]);
 
   // 고른 커밋의 구조를 분석한다. 빠르게 여러 번 고르면 마지막 것만 반영한다.
   useEffect(() => {
@@ -167,6 +176,8 @@ export const useRepository = ({ analyzer, pathFilter, initialUrl = '', onSnapsho
     repo,
     name: openingName || (repo?.name ?? ''),
     branch: state?.branch,
+    branch2: state?.branch2 ?? '',
+    head2: state?.head2 ?? '',
     branches: state?.branches ?? [],
     commits: commits ?? [],
     head,
@@ -176,10 +187,11 @@ export const useRepository = ({ analyzer, pathFilter, initialUrl = '', onSnapsho
     loaded: loaded?.selection === selection ? loaded : null,
     loading,
     opening,
-    history,
+    // 다른 브랜치의 끝을 분석하던 결과는 보여 주지 않는다.
+    history: history.tip === tip ? history : { raw: null, status: '' },
     open,
     close,
-    changeBranch,
+    changeBranches,
     setSlot,
   };
 };

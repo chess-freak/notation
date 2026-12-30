@@ -9,10 +9,9 @@ export const readViewParams = (search) => {
   return {
     repoUrl: first('repo', 'gitUrl'),
     branch: first('branch') || 'HEAD',
+    branch2: first('branch2'),
     directory: first('dir', 'directory'),
     executors: list(first('executors', 'authors')),
-    startCommit: first('start', 'startCommit'),
-    endCommit: first('end', 'endCommit'),
     showCommitIds: params.get('showCommitIds') !== 'false',
     commit: first('commit'),
     compare: first('compare'),
@@ -25,7 +24,7 @@ export const readViewParams = (search) => {
 };
 
 const VIEW_PARAMS = [
-  'repo', 'gitUrl', 'branch', 'dir', 'directory', 'executors', 'authors', 'start', 'startCommit',
+  'repo', 'gitUrl', 'branch', 'branch2', 'dir', 'directory', 'executors', 'authors', 'start', 'startCommit',
   'end', 'endCommit', 'showCommitIds', 'commit', 'compare', 'analysisType', 'paths', 'exclude',
 ];
 
@@ -37,10 +36,9 @@ export const writeViewParams = (href, view) => {
     const values = {
       repo: view.repoUrl,
       branch: view.branch === 'HEAD' ? '' : view.branch,
+      branch2: view.branch2,
       dir: view.directory,
       executors: view.executors.join(','),
-      start: view.startCommit,
-      end: view.endCommit,
       showCommitIds: view.showCommitIds ? '' : 'false',
       commit: view.commit,
       compare: view.compare,

@@ -6,8 +6,8 @@ import './sidebar.css';
 /** 접고 펴는 애니메이션의 길이. CSS 와 맞춘다. */
 const TOGGLE_MS = 250;
 
-/** 접으면 아이콘만 남고, 넓어지는 동안 글자가 드러난다. */
-const Actions = ({ theme, onToggleTheme, onOpenExport, onOpenAnalysis }) => {
+/** 접으면 아이콘만 남고, 넓어지는 동안 글자가 드러난다. 좁은 화면의 아래쪽 막대에서는 `compact` 로 아이콘만 둔다. */
+const Actions = ({ theme, onToggleTheme, onOpenExport, onOpenAnalysis, compact }) => {
   const items = [
     { label: '업로드', icon: '⇧', title: '새 프로젝트 분석하기', onClick: onOpenAnalysis, primary: true },
     { label: '다운로드', icon: '⇩', title: '저장 및 내보내기', onClick: onOpenExport },
@@ -16,11 +16,11 @@ const Actions = ({ theme, onToggleTheme, onOpenExport, onOpenAnalysis }) => {
       : { label: '다크 모드', icon: '☾', title: '다크모드로 전환', onClick: onToggleTheme },
   ];
   return (
-    <div className="nav-foot">
+    <div className={compact ? 'nav-quick' : 'nav-foot'}>
       {items.map(({ label, icon, title, onClick, primary }, i) => (
         <button key={i} className={`nav-item${primary ? ' primary' : ''}`} onClick={onClick} title={title} aria-label={title}>
           <span className="nav-icon" aria-hidden="true">{icon}</span>
-          <span className="nav-label">{label}</span>
+          {!compact && <span className="nav-label">{label}</span>}
         </button>
       ))}
     </div>
@@ -29,10 +29,10 @@ const Actions = ({ theme, onToggleTheme, onOpenExport, onOpenAnalysis }) => {
 
 /**
  * 앱의 모든 조작을 모은 곳. 넓은 화면에서는 왼쪽에서 접고 펴고, 좁은 화면에서는
- * 상단 막대를 누르면 위에서 내려온다. `children` 은 내용을 닫는 함수를 받는다.
+ * 아래쪽 막대를 누르거나 끌어올리면, 버튼 줄은 그대로 있고 카드의 둥근 윗부분이 올라가며 내용이 드러난다. `children` 은 내용을 닫는 함수를 받는다.
  * `title` 은 연 프로젝트의 이름이다.
  */
-const Sidebar = ({ title, summary, theme, onToggleTheme, onOpenExport, onOpenAnalysis, children }) => {
+const Sidebar = ({ title, theme, onToggleTheme, onOpenExport, onOpenAnalysis, children }) => {
   const mobile = useMobile();
   const name = title || '프로젝트 없음';
   const [{ expanded, width }, setSize] = useState(() => ({ expanded: window.innerWidth >= EXPAND_FROM, width: DEFAULT_WIDTH }));
@@ -43,6 +43,44 @@ const Sidebar = ({ title, summary, theme, onToggleTheme, onOpenExport, onOpenAna
   const setExpanded = (next) => setSize((prev) => ({ ...prev, expanded: next }));
   const resizeTo = (dragged) => setSize((prev) => resizeSidebar(dragged, prev.width));
   const [drawerOpen, setDrawerOpen] = useState(false);
+  /** 끄는 동안 막대 위로 드러난 높이 */
+  const [pull, setPull] = useState(null);
+  const sheetRef = useRef(null);
+  /** 끌고 난 뒤에 따라오는 click 은 무시한다. */
+  const pulled = useRef(false);
+
+  // 손가락을 따라 시트를 올리고 내린다. 놓으면 끈 방향으로 열거나 닫는다.
+  const startPull = (event) => {
+    const handle = event.currentTarget;
+    const { clientY: start, pointerId } = event;
+    const height = sheetRef.current.offsetHeight;
+    // 시트의 내용 높이만큼까지 늘어난다.
+    const from = drawerOpen ? height : 0;
+    let moved = 0;
+    pulled.current = false;
+    handle.setPointerCapture(pointerId);
+    const move = (e) => {
+      moved = start - e.clientY;
+      if (!pulled.current && Math.abs(moved) < 8) return;
+      pulled.current = true;
+      setPull({ shown: Math.max(0, Math.min(height, from + moved)), height });
+    };
+    const stop = () => {
+      if (pulled.current) setDrawerOpen(drawerOpen ? moved > -60 : moved > 60);
+      setPull(null);
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', stop);
+      handle.removeEventListener('pointercancel', stop);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', stop);
+    handle.addEventListener('pointercancel', stop);
+  };
+  const toggleByClick = () => {
+    if (!pulled.current) setDrawerOpen((prev) => !prev);
+    pulled.current = false;
+  };
+
   const close = () => {
     setDrawerOpen(false);
     // 결과를 고른 뒤에 화상 키보드가 화면을 가리지 않게 한다.
@@ -65,17 +103,29 @@ const Sidebar = ({ title, summary, theme, onToggleTheme, onOpenExport, onOpenAna
   };
 
   if (mobile) {
+    const open = drawerOpen || pull !== null;
+    const toggle = { onPointerDown: startPull, onClick: toggleByClick, 'aria-expanded': drawerOpen, 'aria-label': drawerOpen ? '메뉴 닫기' : '메뉴 열기' };
     return (
       <>
-        <button className="nav-card nav-topbar" onClick={() => setDrawerOpen((prev) => !prev)} aria-expanded={drawerOpen} aria-label={drawerOpen ? '메뉴 닫기' : '메뉴 열기'}>
-          <strong className="nav-title">{name}</strong>
-          <span className="nav-summary">{summary}</span>
-          <span aria-hidden="true">{drawerOpen ? '▴' : '▾'}</span>
-        </button>
-        <div className={`nav-backdrop${drawerOpen ? ' open' : ''}`} onClick={close} />
-        <nav className={`nav-card nav-drawer${drawerOpen ? ' open' : ''}`} inert={!drawerOpen}>
-          {children(close)}
-          <Actions {...actions} />
+        <div className={`nav-backdrop${open ? ' open' : ''}`} style={pull ? { opacity: pull.shown / pull.height, transition: 'none' } : undefined} onClick={close} />
+        {/* 막대의 자리. 카드는 화면에 고정되어 본문 위로 늘어난다. */}
+        <div className="nav-spacer" />
+        <nav className={`nav-card nav-mobile${open ? ' open' : ''}`}>
+          <div className="nav-reveal" style={pull ? { height: pull.shown, transition: 'none' } : undefined} inert={!drawerOpen}>
+            <div ref={sheetRef} className="nav-sheet">
+              <button className="nav-grabber" onPointerDown={startPull} onClick={() => { if (!pulled.current) close(); pulled.current = false; }} aria-label="메뉴 닫기" />
+              {children(close)}
+            </div>
+          </div>
+          <div className="nav-bar">
+            <button className="nav-toggle" {...toggle}>
+              <strong className="nav-title">{name}</strong>
+            </button>
+            <Actions {...actions} compact />
+            <button className="nav-toggle nav-caret" {...toggle}>
+              <span aria-hidden="true">{drawerOpen ? '▾' : '▴'}</span>
+            </button>
+          </div>
         </nav>
       </>
     );
@@ -136,7 +186,6 @@ const Sidebar = ({ title, summary, theme, onToggleTheme, onOpenExport, onOpenAna
       </header>
       <div className="nav-middle">
         <div className="nav-body" inert={!expanded}>{children(close)}</div>
-        <span className="nav-rail-summary" aria-hidden={expanded}>{summary}</span>
       </div>
       <Actions {...actions} />
     </nav>
