@@ -6,7 +6,7 @@ import { COLLAPSE_AT, MAX_WIDTH, MIN_WIDTH, resizeSidebar } from '../src/feature
 import { nameFromFolder, nameFromUrl, nameFromZip } from '../src/services/projectName';
 import { pickSelection } from '../src/features/repository/pickSelection';
 import { readViewParams, writeViewParams } from '../src/services/viewParams';
-import { getContentWidth, getIndexAt, getVisibleRange, getX, MIN_STEP } from '../src/features/timeline/timelineScale';
+import { EDGE, getIndexAt, getLabelEvery, getStep, getX, LABEL_STEP } from '../src/features/timeline/timelineScale';
 
 let analyzer;
 
@@ -100,19 +100,16 @@ describe('공유 주소', () => {
 });
 
 describe('타임라인 간격', () => {
-  it('커밋이 적으면 너비를 채우고, 많으면 최소 간격으로 늘린다', () => {
-    expect(getContentWidth(3, 500)).toBe(500);
-    expect(getX(2, 3, 500)).toBe(500 - 16);
-    expect(getContentWidth(1000, 500)).toBe(32 + 999 * MIN_STEP);
+  it('커밋이 많아도 폭 안에 모두 놓는다', () => {
+    expect(getX(2, 3, 500)).toBe(500 - EDGE);
+    expect(getX(999, 1000, 500)).toBeCloseTo(500 - EDGE);
     expect(getIndexAt(getX(700, 1000, 500), 1000, 500)).toBe(700);
   });
 
-  it('보이는 커밋만 그린다', () => {
-    const [first, last] = getVisibleRange(6000, 1000, 500);
-    expect(last - first).toBeLessThan(60);
-    expect(getX(first, 1000, 500)).toBeLessThan(6000);
-    expect(getX(last, 1000, 500)).toBeGreaterThan(6500);
-    expect(getVisibleRange(0, 1, 500)).toEqual([0, 0]);
+  it('커밋 Id 는 겹치지 않는 간격으로만 적는다', () => {
+    expect(getLabelEvery(10, 500)).toBe(1);
+    expect(getLabelEvery(1000, 500) * getStep(1000, 500)).toBeGreaterThanOrEqual(LABEL_STEP);
+    expect(getLabelEvery(1, 500)).toBe(1);
   });
 });
 

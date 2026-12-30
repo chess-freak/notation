@@ -27,9 +27,10 @@ const AppStyles = () => (
       --panel-layout-box: #ffffff;
       --panel-layout-surface: #c2cedd;
       --panel-layout-text: #1e293b;
-      --control-radius: 8px;
-      --control-height-sm: 30px;
-      --control-height-md: 38px;
+      /* 패널 레이아웃의 패널과 같은 값. 화면의 모든 모서리가 이 하나를 쓴다. */
+      --control-radius: 10px;
+      --control-height-sm: 34px;
+      --control-height-md: 34px;
       --control-height-lg: 42px;
       --control-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
       --panel-space: 12px;
@@ -50,6 +51,12 @@ const AppStyles = () => (
     }
     ::-webkit-scrollbar-thumb:hover {
       background: color-mix(in srgb, var(--app-primary) 50%, var(--app-muted));
+    }
+    .panel-layout-icon-button,
+    .react-flow__controls,
+    .react-flow__minimap {
+      border-radius: var(--control-radius) !important;
+      overflow: hidden;
     }
     .app-btn,
     .secondary-btn {
@@ -118,21 +125,27 @@ const AppStyles = () => (
       padding: 0 10px;
       font-size: 0.75rem;
     }
+    /* 입력창과 선택창은 어디서나 같은 높이, 글자 크기, 모양을 쓴다. */
     .app-input,
     .app-select,
     .app-textarea {
       width: 100%;
       min-height: var(--control-height-md);
-      padding: 0 12px;
+      padding: 0 10px;
       border: 1px solid var(--panel-border);
       border-radius: var(--control-radius);
-      background: var(--panel-bg);
+      background-color: var(--panel-bg);
       color: var(--panel-text);
-      font-size: 0.875rem;
+      font-family: inherit;
+      font-size: 0.8125rem;
       line-height: 1.4;
       box-sizing: border-box;
       outline: none;
       transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+    }
+    .app-input,
+    .app-select {
+      height: var(--control-height-md);
     }
     .app-input::placeholder,
     .app-textarea::placeholder {
@@ -150,16 +163,37 @@ const AppStyles = () => (
       border-color: var(--app-primary);
       box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-primary) 18%, transparent);
     }
-    .app-input-lg {
-      min-height: var(--control-height-lg);
-    }
-    .app-input-sm,
-    .app-select-sm {
-      min-height: var(--control-height-sm);
-      padding: 0 8px;
-      font-size: 0.75rem;
-    }
+    /* 브라우저마다 다른 기본 모양을 지우고 화살표를 직접 그린다. */
     .app-select {
+      -webkit-appearance: none;
+      appearance: none;
+      padding-right: 28px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237c8aa0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 9px center;
+      background-size: 12px;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .app-input:disabled,
+    .app-select:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    input[type='checkbox'] {
+      accent-color: var(--app-primary);
+    }
+    input[type='file']::file-selector-button {
+      height: var(--control-height-md);
+      margin-right: 10px;
+      padding: 0 14px;
+      border: 1px solid var(--panel-border);
+      border-radius: var(--control-radius);
+      background: var(--panel-bg);
+      color: var(--panel-text);
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 600;
       cursor: pointer;
     }
     .app-textarea {

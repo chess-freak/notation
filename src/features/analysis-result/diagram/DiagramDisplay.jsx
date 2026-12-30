@@ -18,7 +18,7 @@ const DiagramDisplay = ({ classes, marks, emptyMessage, selectedClassName, onSel
     <div style={headerStyle}>
       <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.7rem', fontWeight: 800, color: 'var(--panel-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
         Layout
-        <select className="app-select app-select-sm" style={{ width: 'auto', minWidth: 90 }} value={layoutDir} onChange={(e) => setLayoutDir(e.target.value)}>
+        <select className="app-select" style={{ width: 'auto', minWidth: 90 }} value={layoutDir} onChange={(e) => setLayoutDir(e.target.value)}>
           <option value="TB">상하 (TB)</option>
           <option value="LR">좌우 (LR)</option>
           <option value="BT">하상 (BT)</option>

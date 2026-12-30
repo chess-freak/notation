@@ -1,6 +1,6 @@
 import React from 'react';
 
-const ClassDetailHeader = ({ data, isEditing, onUpdate, itemBaseStyle, inputBaseStyle, extension, marginBottom = '24px', actions = null }) => {
+const ClassDetailHeader = ({ data, isEditing, onUpdate, itemBaseStyle, extension, marginBottom = '24px', actions = null }) => {
   return (
     <>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom }}>
@@ -11,7 +11,8 @@ const ClassDetailHeader = ({ data, isEditing, onUpdate, itemBaseStyle, inputBase
               const updated = { ...data, type: e.target.value };
               onUpdate(updated);
             }}
-            style={{ ...inputBaseStyle, width: '110px', fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--app-primary)', textTransform: 'uppercase', letterSpacing: '0.05em', cursor: 'pointer', backgroundColor: 'var(--panel-bg)', borderColor: 'var(--panel-border)' }}
+            className="app-select"
+            style={{ width: 130, fontWeight: 'bold', color: 'var(--app-primary)', textTransform: 'uppercase' }}
           >
             <option value="class">Class</option>
             <option value="interface">Interface</option>

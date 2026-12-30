@@ -7,7 +7,7 @@ const GitFolderUpload = ({ onUpload, onRemoteAnalyze, gitUrl, setGitUrl, isProce
   };
 
   return (
-    <div style={{ padding: '30px', border: '2px dashed var(--panel-border)', borderRadius: '8px', textAlign: 'center', backgroundColor: 'var(--panel-bg-2)', color: 'var(--panel-text)', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ padding: '30px', border: '2px dashed var(--panel-border)', borderRadius: 'var(--control-radius)', textAlign: 'center', backgroundColor: 'var(--panel-bg-2)', color: 'var(--panel-text)', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* 원격 저장소 섹션 */}
       <div>
           <p style={{ margin: '0 0 10px 0', fontSize: '1.1rem', fontWeight: 'bold' }}>방법 1: 원격 Git URL 입력</p>

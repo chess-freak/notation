@@ -21,7 +21,7 @@ const RepoPanel = ({
       {repo && (
         <label>
           브랜치
-          <select className="app-select app-select-sm" value={branch} onChange={(e) => changeBranch(e.target.value)} disabled={Boolean(opening)}>
+          <select className="app-select" value={branch} onChange={(e) => changeBranch(e.target.value)} disabled={Boolean(opening)}>
             <option value="HEAD">HEAD</option>
             {branches.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
@@ -30,7 +30,7 @@ const RepoPanel = ({
       {(directories.length > 0 || directory) && (
         <label>
           폴더
-          <select className="app-select app-select-sm" value={directory} onChange={(e) => onDirectoryChange(e.target.value)}>
+          <select className="app-select" value={directory} onChange={(e) => onDirectoryChange(e.target.value)}>
             <option value="">전체</option>
             {[...new Set([...directories, ...(directory ? [directory] : [])])].sort().map((name) => <option key={name} value={name}>{name}</option>)}
           </select>

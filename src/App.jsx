@@ -12,7 +12,7 @@ import { isQueryableRepoUrl } from './services/repoUrl';
 import { nameFromZip } from './services/projectName';
 import { useRepository } from './features/repository/useRepository';
 import RepoPanel from './features/repository/RepoPanel';
-import TimelineDock from './features/timeline/TimelineDock';
+import TimelinePanel from './features/timeline/TimelinePanel';
 import ClassList from './features/classlist/ClassList';
 import { buildComparisonView, filterByDirectory, listDirectories } from './features/view/buildView';
 import Sidebar from './features/sidebar/Sidebar';
@@ -32,6 +32,7 @@ const App = () => {
   } = useAppCoreState();
   const [panels, setPanels] = useState([
     { id: 'diagram-1', type: 'diagram', title: '다이어그램' },
+    { id: 'history-1', type: 'history', title: '히스토리' },
     { id: 'details-1', type: 'details', title: '상세' },
     { id: 'source-1', type: 'source', title: '소스' },
   ]);
@@ -355,30 +356,28 @@ const App = () => {
         />
 
         <main className="app-main">
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
-            <AnalysisPanelWorkspace
-              panels={panels}
-              setPanels={setPanels}
-              theme={theme}
-              currentClasses={view.classes}
-              diagramClasses={view.diagram}
-              marks={view.marks}
-              changes={view.changes}
-              emptyMessage={emptyMessage}
-              readOnly={comparing}
-              selectedClassName={selectedClassName}
-              handleSelectClass={handleSelectClass}
-              handleGoBack={handleGoBack}
-              navigationHistory={navigationHistory}
-              handleUpdateClass={handleUpdateClass}
-              extension={extension}
-              layoutDir={layoutDir}
-              setLayoutDir={setLayoutDir}
-              onOpenExport={() => setShowExportModal(true)}
-            />
-          </div>
-          {repo && (
-            <TimelineDock
+          <AnalysisPanelWorkspace
+            panels={panels}
+            setPanels={setPanels}
+            theme={theme}
+            currentClasses={view.classes}
+            diagramClasses={view.diagram}
+            marks={view.marks}
+            changes={view.changes}
+            emptyMessage={emptyMessage}
+            readOnly={comparing}
+            selectedClassName={selectedClassName}
+            handleSelectClass={handleSelectClass}
+            handleGoBack={handleGoBack}
+            navigationHistory={navigationHistory}
+            handleUpdateClass={handleUpdateClass}
+            extension={extension}
+            layoutDir={layoutDir}
+            setLayoutDir={setLayoutDir}
+            onOpenExport={() => setShowExportModal(true)}
+            largeHistory={initialView.largeTimeline}
+            historyPanel={repo && (
+            <TimelinePanel
               commits={timelineCommits}
               allCommits={allCommits}
               executorOptions={history.raw?.executors ?? []}
@@ -394,9 +393,9 @@ const App = () => {
               selection={selection}
               onSelect={selectCommit}
               status={history.status}
-              initiallyLarge={initialView.largeTimeline}
             />
-          )}
+            )}
+          />
         </main>
 
           <ExportModal

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GenericPanelLayout } from '@underhand-lab/panel-layout';
 import '@underhand-lab/panel-layout/style.css';
 import DiagramDisplay from './diagram/DiagramDisplay';
@@ -12,21 +12,27 @@ const PANEL_TYPES = {
   source: { title: '소스' },
   details: { title: '상세' },
   diagram: { title: '다이어그램' },
+  history: { title: '히스토리' },
   diagramEditor: { title: '다이어그램 편집' },
 };
 
-// 넓은 화면에서는 다이어그램은 왼쪽, 상세와 소스는 오른쪽 탭. 모바일에서는 하나의 탭 묶음으로 둔다.
-const column = (id, width, tabs) => ({ id, width, height: 100, tabs });
-const WIDE_LAYOUT = {
-  groups: [[column('main', 62, ['diagram-1'])], [column('side', 38, ['details-1', 'source-1'])]],
-  activeTabMap: { main: 'diagram-1', side: 'details-1' },
-  panelTypes: {},
-};
-const MOBILE_LAYOUT = {
-  groups: [[column('main', 100, ['diagram-1', 'details-1', 'source-1'])]],
-  activeTabMap: { main: 'diagram-1' },
-  panelTypes: {},
-};
+// 넓은 화면에서는 왼쪽에 다이어그램과 히스토리, 오른쪽에 상세·소스 탭. 모바일에서는 하나의 탭 묶음으로 둔다.
+const cell = (id, width, height, tabs) => ({ id, width, height, tabs });
+/** 예전 히스토리 링크(`largeHistory`)는 히스토리를 크게 보여 준다. */
+const createLayout = (mobile, largeHistory) => (mobile
+  ? {
+    groups: [[cell('main', 100, 100, ['diagram-1', 'history-1', 'details-1', 'source-1'])]],
+    activeTabMap: { main: largeHistory ? 'history-1' : 'diagram-1' },
+    panelTypes: {},
+  }
+  : {
+    groups: [
+      [cell('main', 62, largeHistory ? 35 : 65, ['diagram-1']), cell('bottom', 62, largeHistory ? 65 : 35, ['history-1'])],
+      [cell('side', 38, 100, ['details-1', 'source-1'])],
+    ],
+    activeTabMap: { main: 'diagram-1', bottom: 'history-1', side: 'details-1' },
+    panelTypes: {},
+  });
 
 const createPanel = (type) => ({
   id: `${type}-${Math.random().toString(36).slice(2, 9)}`,
@@ -62,10 +68,6 @@ const renderPanelTabLabel = (item, isActive) => (
   </span>
 );
 
-const searchBoxStyle = {
-  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
-};
-
 const searchDropdownStyle = {
   width: '100%',
   backgroundColor: 'var(--panel-bg)',
@@ -73,7 +75,7 @@ const searchDropdownStyle = {
   boxShadow: '0 16px 32px rgba(15, 23, 42, 0.08)',
   maxHeight: '220px',
   overflowY: 'auto',
-  borderRadius: 12,
+  borderRadius: 'var(--control-radius)',
 };
 
 const SourcePanel = ({ selectedClass }) => {
@@ -97,7 +99,7 @@ const SourcePanel = ({ selectedClass }) => {
   return (
     <div className="analysis-panel-shell">
       <div className="analysis-panel-stack" style={{ position: 'relative' }}>
-        <input className="app-input app-input-lg" value={sourceQuery} onChange={(e) => setSourceQuery(e.target.value)} placeholder="원본 코드 검색" style={searchBoxStyle} />
+        <input className="app-input" value={sourceQuery} onChange={(e) => setSourceQuery(e.target.value)} placeholder="원본 코드 검색" />
         <div style={{ background: 'var(--panel-code-bg)', borderRadius: 'var(--control-radius)', border: '1px solid var(--panel-border)', overflow: 'hidden', minHeight: 0, flex: sourceQuery ? '0 0 auto' : '1 1 auto', display: 'flex', flexDirection: 'column' }}>
           <pre style={{ margin: 0, padding: 14, color: 'var(--panel-text)', fontSize: '0.85rem', fontFamily: 'monospace', overflow: 'auto', lineHeight: '1.6', flex: 1, minHeight: 0, textAlign: 'left' }}>
             {sourceText || '// No content available'}
@@ -139,9 +141,11 @@ const ChangeList = ({ mark, changes }) => (
 );
 
 const AnalysisPanelWorkspace = (props) => {
-  const { panels, setPanels, currentClasses, diagramClasses, marks, changes, emptyMessage, readOnly, selectedClassName, handleSelectClass, handleGoBack, navigationHistory, handleUpdateClass, extension, layoutDir, setLayoutDir, onOpenExport } = props;
+  const { panels, setPanels, currentClasses, diagramClasses, marks, changes, emptyMessage, readOnly, selectedClassName, handleSelectClass, handleGoBack, navigationHistory, handleUpdateClass, extension, layoutDir, setLayoutDir, onOpenExport, historyPanel, largeHistory } = props;
   const [addModalOpen, setAddModalOpen] = useState(false);
   const mobile = useMobile();
+  // 레이아웃 객체가 바뀌면 사용자가 바꾼 배치가 초기화되므로 고정해 둔다.
+  const layout = useMemo(() => createLayout(mobile, largeHistory), [mobile, largeHistory]);
   const [previewScript, setPreviewScript] = useState('');
   const [diagramDraft, setDiagramDraft] = useState('');
   const layoutRef = useRef(null);
@@ -165,6 +169,9 @@ const AnalysisPanelWorkspace = (props) => {
   }, [currentClasses, diagramClasses, marks, layoutDir]);
 
   const renderPanel = (item) => {
+    if (item.type === 'history') {
+      return historyPanel ?? <div className="analysis-panel-shell"><div style={{ color: 'var(--panel-muted)', fontSize: '0.9rem' }}>Git 저장소를 열면 커밋 기록이 표시됩니다.</div></div>;
+    }
     if (item.type === 'source') return <SourcePanel selectedClass={selectedClass} />;
     if (item.type === 'details') {
       const mark = marks?.get(selectedClassName);
@@ -187,7 +194,7 @@ const AnalysisPanelWorkspace = (props) => {
 
   return <>
       <div style={{ width: '100%', height: '100%', maxHeight: '100%', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
-        <GenericPanelLayout key={mobile ? 'mobile' : 'wide'} ref={layoutRef} items={panels} layout={mobile ? MOBILE_LAYOUT : WIDE_LAYOUT} style={panelLayoutStyle} controlLabels={{ close: '닫기', add: '패널 추가' }} renderTabLabel={renderPanelTabLabel} renderItem={(item) => renderPanel(item)} onAddItem={async () => { setAddModalOpen(true); return undefined; }} onRemoveItem={(item) => setPanels((prev) => prev.filter((panel) => panel.id !== item.id))} labels={{ toVertical: '세로', toHorizontal: '가로' }} maxColumns={mobile ? 1 : 4} maxRows={mobile ? 1 : 3} />
+        <GenericPanelLayout key={mobile ? 'mobile' : 'wide'} ref={layoutRef} items={panels} layout={layout} style={panelLayoutStyle} controlLabels={{ close: '닫기', add: '패널 추가' }} renderTabLabel={renderPanelTabLabel} renderItem={(item) => renderPanel(item)} onAddItem={async () => { setAddModalOpen(true); return undefined; }} onRemoveItem={(item) => setPanels((prev) => prev.filter((panel) => panel.id !== item.id))} labels={{ toVertical: '세로', toHorizontal: '가로' }} maxColumns={mobile ? 1 : 4} maxRows={mobile ? 1 : 3} />
       </div>
     {addModalOpen && (
       <Modal

@@ -28,21 +28,6 @@ const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdat
     color: 'var(--panel-text)',
   };
 
-  // 입력창(input)과 선택창(select)을 위한 공통 스타일
-  const inputBaseStyle = {
-    ...itemBaseStyle,
-    display: 'block', // input은 flex 보다는 block/width 100%가 안정적
-    border: '1px solid var(--panel-border)',
-    borderRadius: 'var(--control-radius)',
-    backgroundColor: 'var(--panel-bg)',
-    outline: 'none',
-    minHeight: 'var(--control-height-sm)',
-    height: 'var(--control-height-sm)',
-    padding: '0 8px',
-    color: 'var(--panel-text)',
-    transition: 'border-color 0.2s, box-shadow 0.2s',
-  };
-
   // Add 버튼의 높이를 itemBaseStyle과 맞추기 위한 스타일
   const addBtnStyle = {
     minHeight: 'var(--control-height-sm)',
@@ -99,7 +84,7 @@ const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdat
           ...itemBaseStyle,
           background: exists ? 'var(--app-link-bg)' : 'none',
           border: 'none',
-          borderRadius: '4px',
+          borderRadius: 'var(--control-radius)',
           color: exists ? 'var(--app-link-text)' : 'var(--panel-muted)',
           cursor: exists ? 'pointer' : 'default',
         }}
@@ -145,7 +130,6 @@ const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdat
               onBack={onBack}
               hasHistory={hasHistory}
               itemBaseStyle={itemBaseStyle}
-              inputBaseStyle={inputBaseStyle}
               extension={extension}
               marginBottom={0}
               actions={(
@@ -177,7 +161,6 @@ const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdat
                     allClassNames={allClassNames}
                     extension={extension}
                     itemBaseStyle={itemBaseStyle}
-                    inputBaseStyle={inputBaseStyle}
                     addBtnStyle={addBtnStyle}
                     removeBtnStyle={removeBtnStyle}
                     renderLink={renderLink}
@@ -187,7 +170,6 @@ const ClassDetailView = ({ classInfo, onSelectClass, onBack, hasHistory, onUpdat
                     isEditing={isEditing}
                     onUpdate={updateDataAndNotify}
                     itemBaseStyle={itemBaseStyle}
-                    inputBaseStyle={inputBaseStyle}
                     addBtnStyle={addBtnStyle}
                     removeBtnStyle={removeBtnStyle}
                     getVisibilityBadge={getVisibilityBadge}

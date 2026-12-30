@@ -1,23 +1,18 @@
-.timeline-dock { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; margin: 0 4px 4px; background: var(--panel-bg); color: var(--panel-text); border-radius: 14px; text-align: left; }
-/* 패널 사이의 조절 핸들과 같은 모양이며, 위 패널과의 틈에 놓는다. */
-.timeline-resize { position: absolute; top: -8px; left: 5px; right: 5px; height: 12px; display: flex; align-items: center; cursor: row-resize; touch-action: none; z-index: 5; }
-.timeline-resize::after { content: ''; flex: 1; height: 4px; border-radius: 10px; background: var(--app-primary); opacity: 0; transition: opacity 0.3s ease; }
-.timeline-resize:hover::after, .timeline-resize:active::after { opacity: 1; }
+.timeline-panel { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; color: var(--panel-text); text-align: left; }
 .timeline-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; }
-.timeline-header .app-select { width: auto; max-width: 190px; }
+.timeline-header .app-select { width: auto; min-width: 0; max-width: min(190px, 100%); }
 .timeline-label { display: inline-flex; align-items: center; gap: 5px; color: var(--panel-muted); font-size: 0.75rem; }
 .timeline-legend { margin-left: auto; }
 .timeline-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-left: 4px; }
 .timeline-menu { position: relative; }
-.timeline-menu-list { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 20; width: min(320px, 80vw); max-height: 240px; overflow: auto; padding: 8px; background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 8px; box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18); }
+.timeline-menu-list { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: min(320px, 80vw); max-height: 180px; overflow: auto; padding: 8px; background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: var(--control-radius); box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18); }
 .timeline-menu-list label { display: flex; align-items: center; gap: 8px; padding: 5px; font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.timeline-chart { position: relative; flex: 1; min-height: 0; display: flex; }
+.timeline-chart { position: relative; flex: 1; min-height: 110px; display: flex; }
 .timeline-axis { position: relative; flex: 0 0 64px; font-size: 11px; color: var(--panel-muted); }
 .timeline-axis span { position: absolute; right: 8px; transform: translateY(-50%); white-space: nowrap; }
-.timeline-axis.right span { right: auto; left: 8px; }
-.timeline-scroll { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; }
-.timeline-scroll svg { display: block; cursor: pointer; user-select: none; -webkit-user-select: none; }
-.timeline-tooltip { position: absolute; top: 6px; z-index: 10; display: flex; flex-direction: column; width: 270px; max-width: 60%; padding: 8px 10px; font-size: 12px; line-height: 1.5; pointer-events: none; background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 8px; box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18); }
+.timeline-plot { flex: 1; min-width: 0; overflow: hidden; }
+.timeline-plot svg { display: block; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.timeline-tooltip { position: absolute; top: 0; left: 0; z-index: 10; display: flex; flex-direction: column; width: 270px; max-width: 80%; box-sizing: border-box; padding: 8px 10px; font-size: 12px; line-height: 1.5; pointer-events: none; background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: var(--control-radius); box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18); }
 .timeline-tooltip > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .timeline-tooltip .muted { color: var(--panel-muted); }
 @media (max-width: 720px) { .timeline-legend { display: none; } }
