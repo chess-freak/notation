@@ -31,6 +31,8 @@ export interface TreeSitterNodeLike {
   child(index: number): TreeSitterNodeLike;
   childForFieldName(name: string): TreeSitterNodeLike | null;
   children: TreeSitterNodeLike[];
+  namedChildren: TreeSitterNodeLike[];
+  childrenForFieldName(name: string): TreeSitterNodeLike[];
 }
 
 export type TreeSitterLanguageLike = Language;

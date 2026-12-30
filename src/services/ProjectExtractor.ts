@@ -4,6 +4,8 @@ import JSZip from 'jszip';
 import git from 'isomorphic-git';
 import http from 'isomorphic-git/http/web';
 import type { CodeAnalyzer } from '../CodeAnalyzer';
+import { assertSafeRepoUrl } from './repoUrl';
+import { createLocalGitFs, createNotFoundError, type VirtualFileSystem } from './gitFs';
 
 // 브라우저 환경에서 isomorphic-git이 요구하는 Buffer 전역 객체 폴리필
 if (typeof window !== 'undefined' && !window.Buffer) { 
@@ -38,34 +40,6 @@ export interface ProgressInfo {
   fileName: string;
 }
 
-interface FileStat {
-  mode: number;
-  size: number;
-  mtimeMs?: number;
-  isDirectory(): boolean;
-  isFile(): boolean;
-}
-
-interface VirtualFileSystem {
-  promises: VirtualFileSystem;
-  writeFile(path: string, data: Uint8Array): Promise<void>;
-  readFile(path: string): Promise<Uint8Array>;
-  mkdir(path: string): Promise<void>;
-  rmdir(path: string): Promise<void>;
-  unlink(path: string): Promise<void>;
-  readdir(path: string): Promise<string[]>;
-  stat(path: string): Promise<FileStat>;
-  lstat(path: string): Promise<FileStat>;
-  readlink(path: string): Promise<never>;
-  symlink(path: string): Promise<never>;
-}
-
-const createNotFoundError = (): Error & { code: string } => {
-  const err = new Error('ENOENT') as Error & { code: string };
-  err.code = 'ENOENT';
-  return err;
-};
-
 const createBrowserFs = (memFs: Map<string, Uint8Array>, folders: Set<string>): VirtualFileSystem => {
   const fs: VirtualFileSystem = {
     promises: undefined as unknown as VirtualFileSystem,
@@ -96,44 +70,6 @@ const createBrowserFs = (memFs: Map<string, Uint8Array>, folders: Set<string>): 
       throw createNotFoundError();
     },
     lstat: async (path) => fs.stat(path),
-    readlink: async () => { throw new Error('Not implemented'); },
-    symlink: async () => { throw new Error('Not implemented'); }
-  };
-  fs.promises = fs;
-  return fs;
-};
-
-const createLocalGitFs = (files: File[], pathPrefix: string): VirtualFileSystem => {
-  const fs: VirtualFileSystem = {
-    promises: undefined as unknown as VirtualFileSystem,
-    readFile: async (path) => {
-      const targetPath = pathPrefix + path.replace(/^\//, '');
-      const file = files.find(f => f.webkitRelativePath === targetPath);
-      if (!file) throw createNotFoundError();
-      return new Uint8Array(await file.arrayBuffer());
-    },
-    stat: async (path) => {
-      const targetPath = pathPrefix + path.replace(/^\//, '');
-      const file = files.find(f => f.webkitRelativePath === targetPath);
-      if (file) return { mode: 0o100644, size: file.size, isDirectory: () => false, isFile: () => true };
-      const prefix = targetPath.endsWith('/') ? targetPath : `${targetPath}/`;
-      if (files.some(f => f.webkitRelativePath.startsWith(prefix))) return { mode: 0o40000, isDirectory: () => true, isFile: () => false };
-      throw createNotFoundError();
-    },
-    readdir: async (path) => {
-      const targetPath = pathPrefix + path.replace(/^\//, '');
-      const prefix = targetPath.endsWith('/') ? targetPath : `${targetPath}/`;
-      const entries = new Set<string>();
-      files.forEach(f => {
-        if (f.webkitRelativePath.startsWith(prefix)) entries.add(f.webkitRelativePath.substring(prefix.length).split('/')[0]);
-      });
-      return Array.from(entries);
-    },
-    lstat: async (path) => fs.stat(path),
-    writeFile: async () => {},
-    mkdir: async () => {},
-    rmdir: async () => {},
-    unlink: async () => {},
     readlink: async () => { throw new Error('Not implemented'); },
     symlink: async () => { throw new Error('Not implemented'); }
   };
@@ -188,6 +124,7 @@ export class ProjectExtractor {
   }
 
   async fromRemoteGit(url: string, analyzer: CodeAnalyzer, onProgress?: (info: ProgressInfo) => void): Promise<ExtractionResult> {
+    assertSafeRepoUrl(url);
     const memFs = new Map<string, Uint8Array>();
     const folders = new Set(['/repo', '/repo/.git']);
     const fs = createBrowserFs(memFs, folders);
@@ -233,13 +170,15 @@ export class ProjectExtractor {
     const pathPrefix = gitEntries[0].webkitRelativePath.split('.git/')[0];
     const fs = createLocalGitFs(files, pathPrefix);
 
-    const head = await git.resolveRef({ fs, dir: '/.git', ref: 'HEAD' });
+    // dir 은 작업 폴더이고, Git 데이터는 gitdir 에 있다.
+    const location = { dir: '/', gitdir: '/.git' };
+    const head = await git.resolveRef({ fs, ...location, ref: 'HEAD' });
     const projectMap = new Map<string, ExtractedFile>();
     const metadata = new Map<string, string>();
     let count = 0;
 
     await git.walk({
-      fs, dir: '/.git',
+      fs, ...location,
       trees: [git.TREE({ ref: head })],
       map: async (filepath, [entry]) => {
         if (entry === null || (await entry.type()) === 'tree' || !this.isSupported(filepath)) return;

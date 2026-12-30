@@ -1,7 +1,10 @@
 import { Buffer } from 'buffer';
 import crypto from 'crypto';
-import git from 'isomorphic-git';
+import git, { type WalkerEntry } from 'isomorphic-git';
 import http from 'isomorphic-git/http/web';
+import { assertSafeRepoUrl } from './repoUrl';
+import { diffLineCounts } from './lineDiff';
+import { createLocalGitFs, createNotFoundError, type VirtualFileSystem } from './gitFs';
 
 if (typeof window !== 'undefined' && !window.Buffer) {
   (window as Window & typeof globalThis & { Buffer?: typeof Buffer }).Buffer = Buffer;
@@ -16,27 +19,6 @@ if (typeof window !== 'undefined') {
       /* read-only browser crypto */
     }
   }
-}
-
-interface FileStat {
-  mode: number;
-  size?: number;
-  isDirectory(): boolean;
-  isFile(): boolean;
-}
-
-interface VirtualFileSystem {
-  promises: VirtualFileSystem;
-  readFile(path: string): Promise<Uint8Array>;
-  stat(path: string): Promise<FileStat>;
-  lstat(path: string): Promise<FileStat>;
-  readdir(path: string): Promise<string[]>;
-  writeFile(path: string, data: Uint8Array): Promise<void>;
-  mkdir(path: string): Promise<void>;
-  rmdir(path: string): Promise<void>;
-  unlink(path: string): Promise<void>;
-  readlink(path: string): Promise<never>;
-  symlink(path: string): Promise<never>;
 }
 
 export interface GitHistoryFilters {
@@ -95,54 +77,6 @@ export interface GitHistoryAnalysisResult {
 }
 
 const decoder = new TextDecoder();
-
-const createNotFoundError = (): Error & { code: string } => {
-  const err = new Error('ENOENT') as Error & { code: string };
-  err.code = 'ENOENT';
-  return err;
-};
-
-const createLocalGitFs = (files: File[], pathPrefix: string): VirtualFileSystem => {
-  const fs: VirtualFileSystem = {
-    promises: undefined as unknown as VirtualFileSystem,
-    readFile: async (path) => {
-      const targetPath = pathPrefix + path.replace(/^\//, '');
-      const file = files.find((entry) => entry.webkitRelativePath === targetPath);
-      if (!file) throw createNotFoundError();
-      return new Uint8Array(await file.arrayBuffer());
-    },
-    stat: async (path) => {
-      const targetPath = pathPrefix + path.replace(/^\//, '');
-      const file = files.find((entry) => entry.webkitRelativePath === targetPath);
-      if (file) return { mode: 0o100644, size: file.size, isDirectory: () => false, isFile: () => true };
-      const prefix = targetPath.endsWith('/') ? targetPath : `${targetPath}/`;
-      if (files.some((entry) => entry.webkitRelativePath.startsWith(prefix))) {
-        return { mode: 0o40000, isDirectory: () => true, isFile: () => false };
-      }
-      throw createNotFoundError();
-    },
-    readdir: async (path) => {
-      const targetPath = pathPrefix + path.replace(/^\//, '');
-      const prefix = targetPath.endsWith('/') ? targetPath : `${targetPath}/`;
-      const entries = new Set<string>();
-      files.forEach((entry) => {
-        if (entry.webkitRelativePath.startsWith(prefix)) {
-          entries.add(entry.webkitRelativePath.substring(prefix.length).split('/')[0]);
-        }
-      });
-      return Array.from(entries);
-    },
-    lstat: async (path) => fs.stat(path),
-    writeFile: async () => {},
-    mkdir: async () => {},
-    rmdir: async () => {},
-    unlink: async () => {},
-    readlink: async () => { throw new Error('Not implemented'); },
-    symlink: async () => { throw new Error('Not implemented'); },
-  };
-  fs.promises = fs;
-  return fs;
-};
 
 const createBrowserFs = (memFs: Map<string, Uint8Array>, folders: Set<string>): VirtualFileSystem => {
   const fs: VirtualFileSystem = {
@@ -204,48 +138,14 @@ const getCommitExecutor = (commit: {
   committer: { name?: string; email?: string };
 }) => commit.author.name || commit.author.email || commit.committer.name || commit.committer.email || 'Unknown';
 
-const countLines = (content: string) => {
-  if (!content) return 0;
-  return content.endsWith('\n') ? content.split('\n').length - 1 : content.split('\n').length;
-};
+/** git 과 같은 기준: 앞부분에 NUL 바이트가 있으면 바이너리다. */
+const isBinary = (data: Uint8Array) => data.subarray(0, 8000).includes(0);
 
-const diffLineCounts = (before: string, after: string) => {
-  if (!before) return { added: countLines(after), deleted: 0 };
-  if (!after) return { added: 0, deleted: countLines(before) };
-
-  const oldLines = before.split('\n');
-  const newLines = after.split('\n');
-  if (oldLines.length * newLines.length > 250000) {
-    const delta = newLines.length - oldLines.length;
-    return { added: Math.max(delta, 0), deleted: Math.max(-delta, 0) };
-  }
-
-  const previous = new Array(newLines.length + 1).fill(0);
-  const current = new Array(newLines.length + 1).fill(0);
-  for (let i = 1; i <= oldLines.length; i += 1) {
-    for (let j = 1; j <= newLines.length; j += 1) {
-      current[j] = oldLines[i - 1] === newLines[j - 1]
-        ? previous[j - 1] + 1
-        : Math.max(previous[j], current[j - 1]);
-    }
-    previous.splice(0, previous.length, ...current);
-    current.fill(0);
-  }
-  const common = previous[newLines.length];
-  return {
-    added: Math.max(newLines.length - common, 0),
-    deleted: Math.max(oldLines.length - common, 0),
-  };
-};
-
-const readEntryText = async (entry: unknown) => {
-  if (!entry || typeof entry !== 'object' || !('content' in entry)) return '';
-  try {
-    const data = await (entry as { content(): Promise<Uint8Array> }).content();
-    return decoder.decode(data);
-  } catch {
-    return '';
-  }
+/** 줄 수를 셀 텍스트를 읽는다. 파일이 아니거나 바이너리면 내용이 없는 것으로 본다. */
+const readEntryText = async (entry: WalkerEntry | null, type: string | null) => {
+  if (!entry || type !== 'blob') return '';
+  const data = await entry.content();
+  return !data || isBinary(data) ? '' : decoder.decode(data);
 };
 
 export class GitHistoryAnalyzer {
@@ -277,7 +177,8 @@ export class GitHistoryAnalyzer {
 
     const pathPrefix = gitEntries[0].webkitRelativePath.split('.git/')[0];
     const fs = createLocalGitFs(files, pathPrefix);
-    return this.analyzeFs(fs, '/.git', filters, onProgress);
+    // 로컬 결과가 입력란에 남아 있던 원격 URL 의 것으로 보이지 않게 비운다.
+    return this.analyzeFs(fs, { dir: '/', gitdir: '/.git' }, { ...filters, repoUrl: '' }, onProgress);
   }
 
   static async analyzeRemoteRepo(
@@ -285,6 +186,7 @@ export class GitHistoryAnalyzer {
     filters: GitHistoryFilters,
     onProgress?: (message: string) => void,
   ): Promise<GitHistoryAnalysisResult> {
+    assertSafeRepoUrl(repoUrl);
     const memFs = new Map<string, Uint8Array>();
     const folders = new Set(['/repo', '/repo/.git']);
     const fs = createBrowserFs(memFs, folders);
@@ -306,10 +208,11 @@ export class GitHistoryAnalyzer {
       },
     });
 
-    return this.analyzeFs(fs, '/repo', { ...filters, repoUrl }, onProgress);
+    return this.analyzeFs(fs, { dir: '/repo' }, { ...filters, repoUrl }, onProgress);
   }
 
   static async listRemoteBranches(repoUrl: string): Promise<string[]> {
+    assertSafeRepoUrl(repoUrl);
     const refs = await git.listServerRefs({
       http,
       url: repoUrl,
@@ -375,14 +278,18 @@ export class GitHistoryAnalyzer {
 
   private static async analyzeFs(
     fs: VirtualFileSystem,
-    dir: string,
+    location: { dir: string; gitdir?: string },
     filters: GitHistoryFilters,
     onProgress?: (message: string) => void,
   ): Promise<GitHistoryAnalysisResult> {
-    const branches = await git.listBranches({ fs, dir }).catch(() => []);
+    // 압축된 객체를 커밋마다 다시 읽지 않도록 공유한다.
+    const cache = {};
+    const branches = await git.listBranches({ fs, ...location }).catch(() => []);
     const branch = filters.branch || 'HEAD';
-    const logs = await git.log({ fs, dir, ref: branch, depth: 10000 });
-    const newestFirst = logs.map((entry) => ({ ...entry.commit, oid: entry.oid }));
+    const logs = await git.log({ fs, ...location, cache, ref: branch, depth: 10000 });
+    // isomorphic-git 은 갈라졌다 합쳐진 조상 커밋을 두 번 돌려줄 수 있다.
+    const uniqueLogs = [...new Map(logs.map((entry) => [entry.oid, entry])).values()];
+    const newestFirst = uniqueLogs.map((entry) => ({ ...entry.commit, oid: entry.oid }));
     const commitOptions = newestFirst.map((commit) => ({
       oid: commit.oid,
       shortOid: commit.oid.slice(0, 7),
@@ -402,31 +309,38 @@ export class GitHistoryAnalyzer {
       const parent = commit.parent[0];
       const files: GitHistoryFileChange[] = [];
 
-      await git.walk({
-        fs,
-        dir,
-        trees: parent
-          ? [git.TREE({ ref: parent }), git.TREE({ ref: oid })]
-          : [git.TREE({ ref: oid })],
-        map: async (filepath, entries) => {
-          if (filepath === '.') return;
-          addDirectoryOptions(directories, filepath);
-          if (!isUnderDirectory(filepath, filters.directory)) return;
-          const [beforeEntry, afterEntry] = parent ? entries : [null, entries[0]];
-          const beforeType = beforeEntry ? await beforeEntry.type() : null;
-          const afterType = afterEntry ? await afterEntry.type() : null;
-          if (beforeType === 'tree' || afterType === 'tree') return;
-          const beforeOid = beforeEntry ? await beforeEntry.oid() : null;
-          const afterOid = afterEntry ? await afterEntry.oid() : null;
-          if (beforeOid && afterOid && beforeOid === afterOid) return;
-          const before = await readEntryText(beforeEntry);
-          const after = await readEntryText(afterEntry);
-          const stat = diffLineCounts(before, after);
-          if (stat.added > 0 || stat.deleted > 0) {
-            files.push({ path: filepath, added: stat.added, deleted: stat.deleted });
-          }
-        },
-      });
+      // 병합 커밋의 변경은 합쳐진 브랜치의 커밋에서 이미 셌다.
+      if (commit.parent.length < 2) {
+        await git.walk({
+          fs,
+          ...location,
+          cache,
+          trees: parent
+            ? [git.TREE({ ref: parent }), git.TREE({ ref: oid })]
+            : [git.TREE({ ref: oid })],
+          map: async (filepath, entries) => {
+            if (filepath === '.') return;
+            const [beforeEntry, afterEntry] = parent ? entries : [null, entries[0]];
+            const beforeOid = beforeEntry ? await beforeEntry.oid() : null;
+            const afterOid = afterEntry ? await afterEntry.oid() : null;
+            // null 을 돌려주면 내용이 같은 폴더의 하위 항목은 방문하지 않는다.
+            if (beforeOid === afterOid) return null;
+
+            addDirectoryOptions(directories, filepath);
+            const beforeType = beforeEntry ? await beforeEntry.type() : null;
+            const afterType = afterEntry ? await afterEntry.type() : null;
+            const stat = diffLineCounts(
+              await readEntryText(beforeEntry, beforeType),
+              await readEntryText(afterEntry, afterType),
+            );
+            // 폴더 필터는 나중에 바꿀 수 있으므로 applyFilters 에서만 적용한다.
+            if (stat.added > 0 || stat.deleted > 0) {
+              files.push({ path: filepath, added: stat.added, deleted: stat.deleted });
+            }
+            return filepath;
+          },
+        });
+      }
 
       rawCommits.push({
         oid,

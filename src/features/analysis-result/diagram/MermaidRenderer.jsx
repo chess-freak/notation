@@ -1,17 +1,27 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import mermaid from 'mermaid';
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
+
+const MAX_SCALE = 8;
+
+// Mermaid 는 클래스 이름을 HTML 라벨로 그리며, 따옴표는 Exporter 가 작은따옴표로 바꾼다.
+const findClassNode = (svg, className) => {
+  const expected = className.replace(/["`]/g, "'");
+  return Array.from(svg.querySelectorAll('.node'))
+    .find((node) => node.querySelector('.label-group')?.textContent.trim() === expected);
+};
 
 const MermaidRenderer = ({ mermaidScript, isRendering, setIsRendering, selectedClassName, maxTextSize }) => {
   const mermaidRef = useRef(null);
   const transformComponentRef = useRef(null);
+  const [renderCount, setRenderCount] = useState(0);
 
   // maxTextSize가 변경될 때마다 Mermaid 재설정
   useEffect(() => {
     mermaid.initialize({
       startOnLoad: false,
       theme: 'default',
-      securityLevel: 'loose',
+      securityLevel: 'strict',
       maxTextSize: maxTextSize || 500000,
       useMaxWidth: false,
       class: { useMaxWidth: false },
@@ -47,6 +57,8 @@ const MermaidRenderer = ({ mermaidScript, isRendering, setIsRendering, selectedC
 
             requestAnimationFrame(() => {
               transformComponentRef.current?.zoomToElement(svg);
+              // 다이어그램 탭을 새로 열면 선택이 먼저이므로, 그린 뒤에 선택 위치로 다시 이동한다.
+              setRenderCount((count) => count + 1);
             });
           }
         } catch (err) {
@@ -63,26 +75,17 @@ const MermaidRenderer = ({ mermaidScript, isRendering, setIsRendering, selectedC
   useEffect(() => {
     if (!isRendering && selectedClassName && mermaidRef.current) {
       const svg = mermaidRef.current.querySelector('svg');
-      if (svg) {
-        // Mermaid 클래스 다이어그램에서 노드는 보통 .node 클래스를 가짐
-        const nodes = Array.from(svg.querySelectorAll('.node'));
-        
-        // 클래스 이름을 포함하는 텍스트 요소를 가진 노드 찾기
-        const targetNode = nodes.find(node => {
-          const labels = Array.from(node.querySelectorAll('text, .classTitle'));
-          return labels.some(label => label.textContent.trim() === selectedClassName);
-        });
-
-        if (targetNode) {
-          // 해당 요소로 이동 (scale을 조절하여 적절히 확대 가능)
-          setTimeout(() => {
-            // zoomToElement(node, scale, animationTime)
-            transformComponentRef.current?.zoomToElement(targetNode, 1.2, 500);
-          }, 50);
-        }
+      const targetNode = svg && findClassNode(svg, selectedClassName);
+      if (targetNode) {
+        // 다이어그램은 패널 너비에 맞춰 줄어 있으므로, 글자가 원래 크기 이상이 되도록 배율을 정한다.
+        const naturalScale = svg.viewBox.baseVal.width / svg.clientWidth;
+        const scale = Math.min(MAX_SCALE, Math.max(1.2, naturalScale || 0));
+        setTimeout(() => {
+          transformComponentRef.current?.zoomToElement(targetNode, scale, 500);
+        }, 50);
       }
     }
-  }, [selectedClassName, isRendering]);
+  }, [selectedClassName, isRendering, renderCount]);
 
   const toolbarStyle = {
     position: 'absolute',
@@ -161,7 +164,7 @@ const MermaidRenderer = ({ mermaidScript, isRendering, setIsRendering, selectedC
         ref={transformComponentRef}
         initialScale={1}
         minScale={0.1}
-        maxScale={8}
+        maxScale={MAX_SCALE}
         centerOnInit={true}
         wrapperStyle={{ width: "100%", height: "100%", overflow: "hidden" }}
         limitToBounds={true}

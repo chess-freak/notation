@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { ProjectExtractor } from '../services/ProjectExtractor';
-import { dedupeAnonymous, refineClasses } from './projectAnalysisHelpers';
+import { refineClasses } from './projectAnalysisHelpers';
 
 export const useProjectFilesAnalysis = ({ analyzer, setShowAnalysisModal, setCurrentClasses }) => {
   const [isProcessing, setIsProcessing] = useState(false);
@@ -22,8 +22,7 @@ export const useProjectFilesAnalysis = ({ analyzer, setShowAnalysisModal, setCur
       }
     }
 
-    const uniqueClasses = dedupeAnonymous(allParsedClasses);
-    setCurrentClasses(refineClasses(uniqueClasses, metadata));
+    setCurrentClasses(refineClasses(allParsedClasses, metadata));
     setShowAnalysisModal(false);
   }, [analyzer, setCurrentClasses, setShowAnalysisModal]);
 

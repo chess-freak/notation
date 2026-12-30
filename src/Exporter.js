@@ -1,130 +1,179 @@
+const VISIBILITY_SYMBOLS = { private: '-', protected: '#', internal: '~' };
+const vis = (visibility) => VISIBILITY_SYMBOLS[visibility] || '+';
+
+const toMember = (member) => (typeof member === 'string' ? { name: member } : member);
+
+/**
+ * 클래스 이름을 다이어그램 문법에서 쓸 수 있는 식별자로 바꾼다.
+ * 서로 다른 이름이 같은 식별자가 되면 번호를 붙인다.
+ */
+const createIdMap = (classes) => {
+  const ids = new Map();
+  const used = new Set();
+  const getId = (name) => {
+    if (!ids.has(name)) {
+      const base = name.replace(/[^\p{L}\p{N}_]/gu, '_');
+      let id = base;
+      for (let n = 2; used.has(id); n += 1) id = `${base}_${n}`;
+      used.add(id);
+      ids.set(name, id);
+    }
+    return ids.get(name);
+  };
+  // 선언된 클래스가 원래 이름을 먼저 차지하도록 한다.
+  classes.forEach((cls) => getId(cls.name));
+  return getId;
+};
+
+/* Mermaid */
+
+// Mermaid 가 문법이나 서식으로 읽는 기호를 화면에 그대로 보이도록 바꾼다.
+const mermaidText = (text = '') => {
+  let result = text.replace(/[\r\n]+/g, ' ').replace(/\{/g, '｛').replace(/\}/g, '｝').trim();
+  // 제네릭은 `List~Order~` 로 쓴다. 안쪽부터 바꾸며, 인자 사이의 쉼표는 전각 문자여야 깨지지 않는다.
+  let previous;
+  do {
+    previous = result;
+    result = result.replace(/(?<=[\p{L}\p{N}_])<([^<>=]+)>/gu, (_, inner) => `~${inner.replace(/,/g, '，')}~`);
+  } while (result !== previous);
+  // `__init__` 의 밑줄은 굵은 글씨 서식으로 읽힌다.
+  return result.replace(/[_*]/g, '\\$&');
+};
+// 괄호가 있으면 메서드로 읽히므로 필드와 타입에서는 전각 괄호를 쓴다.
+const mermaidType = (text) => mermaidText(text).replace(/\(/g, '（').replace(/\)/g, '）');
+const mermaidLabel = (text = '') => text.replace(/[^\p{L}\p{N}_ ]/gu, '_');
+const mermaidQuoted = (text) => text.replace(/["`]/g, "'");
+
 export const toMermaid = (classes, direction = 'TB') => {
   if (!classes || classes.length === 0) return '';
-  const vis = (v) => {
-    if (v === 'private') return '-';
-    if (v === 'protected') return '#';
-    if (v === 'internal') return '~';
-    return '+';
+  const getId = createIdMap(classes);
+  const declared = new Set(classes.map((cls) => cls.name));
+  const external = new Set();
+  // 선언되지 않은 대상도 식별자가 이름과 다르면 라벨을 붙여 준다.
+  const ref = (name) => {
+    if (!declared.has(name) && getId(name) !== name) external.add(name);
+    return getId(name);
   };
+  // `__Meta__` 같은 이름은 밑줄이 서식으로 읽히므로, 이스케이프한 라벨을 붙인다.
+  const head = (name) => (getId(name) === name && !/__|^_.*_/.test(name)
+    ? name
+    : `${getId(name)}["${mermaidQuoted(name).replace(/[_*]/g, '\\$&')}"]`);
 
   let script = 'classDiagram\n';
   script += `    direction ${direction}\n`;
-  // Mermaid 문법 안전을 위해 큰따옴표를 제거하고 시작 부분의 언더바(_)를 삭제합니다.
-  const clean = (str) => {
-    if (!str) return '';
-    // 1. 시작 부분의 모든 언더바 제거 2. 영문/숫자/_ 이외의 문자를 _로 치환
-    return str.replace(/^_+/, '').replace(/[^\w]/g, '_');
-  };
 
-  classes.forEach(cls => {
-    const cName = clean(cls.name);
-    const stereotype = cls.type === 'interface' ? ' <<interface>>' : '';
-    // Mermaid에서는 모두 class로 선언하되 스테레오타입으로 구분하는 것이 가장 안정적입니다.
-    script += `    class ${cName}${stereotype} {\n`;
-    cls.fields.forEach(f => {
-      const name = typeof f === 'string' ? f : f.name;
-      const type = typeof f === 'object' && f.type ? ` : ${clean(f.type)}` : '';
-      const v = vis(f.visibility);
-      script += `        ${v}${clean(name)}${type}\n`;
+  classes.forEach((cls) => {
+    const id = getId(cls.name);
+    script += `    class ${head(cls.name)} {\n`;
+    if (cls.type === 'interface') script += '        <<interface>>\n';
+    cls.fields.map(toMember).forEach((f) => {
+      const type = f.type ? ` : ${mermaidType(f.type)}` : '';
+      script += `        ${vis(f.visibility)}${mermaidType(f.name)}${type}\n`;
     });
-    cls.methods.forEach(m => {
-      const name = typeof m === 'string' ? m : m.name;
-      const type = typeof m === 'object' && m.type ? ` : ${clean(m.type)}` : '';
-      const v = vis(m.visibility);
-      script += `        ${v}${clean(name)}()${type}\n`;
+    cls.methods.map(toMember).forEach((m) => {
+      // 반환형 앞의 ` : ` 는 Mermaid 가 붙인다.
+      const type = m.type ? ` ${mermaidType(m.type)}` : '';
+      script += `        ${vis(m.visibility)}${mermaidText(m.name)}()${type}\n`;
     });
-    script += `    }\n`;
-    if (cls.parents) {
-      cls.parents.forEach(p => { script += `    ${clean(p)} <|-- ${cName}\n`; });
-    }
-    if (cls.implements) {
-      cls.implements.forEach(i => { script += `    ${clean(i)} <|.. ${cName}\n`; });
-    }
-    if (cls.associations) {
-      cls.associations.forEach(({ target, label, relationType }) => {
-        // 포함 관계는 *-- , 연관 관계는 --> 사용
-        const symbol = (relationType === 'composition') ? '*--' : '-->';
-        const labelPart = label ? ` : ${clean(label)}` : '';
-        script += `    ${cName} ${symbol} ${clean(target)}${labelPart}\n`;
-      });
-    }
+    script += '    }\n';
+
+    (cls.parents || []).filter(Boolean).forEach((p) => { script += `    ${ref(p)} <|-- ${id}\n`; });
+    (cls.implements || []).filter(Boolean).forEach((i) => { script += `    ${ref(i)} <|.. ${id}\n`; });
+    (cls.associations || []).filter((a) => a.target).forEach(({ target, label, relationType }) => {
+      // 포함 관계는 *-- , 연관 관계는 --> 사용
+      const symbol = relationType === 'composition' ? '*--' : '-->';
+      const labelPart = label ? ` : ${mermaidLabel(label)}` : '';
+      script += `    ${id} ${symbol} ${ref(target)}${labelPart}\n`;
+    });
   });
+
+  external.forEach((name) => { script += `    class ${head(name)}\n`; });
   return script;
 };
+
+/* PlantUML */
+
+// `__init__` 의 밑줄 두 개는 PlantUML 에서 밑줄 서식이므로 `~` 로 이스케이프한다.
+const plantText = (text = '') => text.replace(/__/g, '~__').replace(/[\r\n]+/g, ' ');
 
 export const toPlantUML = (classes) => {
   if (!classes || classes.length === 0) return '';
-  const vis = (v) => {
-    if (v === 'private') return '-';
-    if (v === 'protected') return '#';
-    if (v === 'internal') return '~';
-    return '+';
+  const getId = createIdMap(classes);
+  const declare = (name) => (getId(name) === name ? name : `"${name.replace(/"/g, "'")}" as ${getId(name)}`);
+  const declared = new Set(classes.map((cls) => cls.name));
+  const external = new Set();
+  const ref = (name) => {
+    if (!declared.has(name) && getId(name) !== name) external.add(name);
+    return getId(name);
   };
 
-  let script = '@startuml\n';
-  classes.forEach(cls => {
-    const type = cls.type || 'class';
-    script += `${type} ${cls.name} {\n`;
-    cls.fields.forEach(f => {
-      const name = typeof f === 'string' ? f : f.name;
-      script += `  ${vis(f.visibility)}${name}\n`;
+  let script = '';
+  classes.forEach((cls) => {
+    const id = getId(cls.name);
+    script += `${cls.type || 'class'} ${declare(cls.name)} {\n`;
+    // 괄호가 있는 타입이 메서드로 읽히지 않도록 종류를 명시한다.
+    cls.fields.map(toMember).forEach((f) => {
+      const type = f.type ? ` : ${plantText(f.type)}` : '';
+      script += `  {field} ${vis(f.visibility)}${plantText(f.name)}${type}\n`;
     });
-    cls.methods.forEach(m => {
-      const name = typeof m === 'string' ? m : m.name;
-      script += `  ${vis(m.visibility)}${name}()\n`;
+    cls.methods.map(toMember).forEach((m) => {
+      const type = m.type ? ` : ${plantText(m.type)}` : '';
+      script += `  {method} ${vis(m.visibility)}${plantText(m.name)}()${type}\n`;
     });
-    script += `}\n`;
-    if (cls.parents) {
-      cls.parents.forEach(p => { script += `${p} <|-- ${cls.name}\n`; });
-    }
-    if (cls.implements) {
-      cls.implements.forEach(i => { script += `${i} <|.. ${cls.name}\n`; });
-    }
-    if (cls.associations) {
-      cls.associations.forEach(({ target, label }) => {
-        const labelPart = label ? ` : ${label}` : '';
-        script += `${cls.name} --> ${target}${labelPart}\n`;
-      });
-    }
+    script += '}\n';
+
+    (cls.parents || []).filter(Boolean).forEach((p) => { script += `${ref(p)} <|-- ${id}\n`; });
+    (cls.implements || []).filter(Boolean).forEach((i) => { script += `${ref(i)} <|.. ${id}\n`; });
+    (cls.associations || []).filter((a) => a.target).forEach(({ target, label, relationType }) => {
+      const symbol = relationType === 'composition' ? '*--' : '-->';
+      const labelPart = label ? ` : ${plantText(label)}` : '';
+      script += `${id} ${symbol} ${ref(target)}${labelPart}\n`;
+    });
   });
-  script += '@enduml';
-  return script;
+  // 별칭은 관계에서 쓰기 전에 선언해야 원래 이름이 표시된다.
+  const externals = [...external].map((name) => `class ${declare(name)}\n`).join('');
+  return `@startuml\n${externals}${script}@enduml`;
 };
+
+/* Graphviz DOT */
+
+const dotString = (text = '') => text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ');
+// record 모양의 라벨에서는 { } | < > 가 칸을 나누는 문법이다.
+const dotRecord = (text = '') => dotString(text).replace(/[{}|<>]/g, '\\$&');
+const dotId = (name) => `"${dotString(name)}"`;
 
 export const toDOT = (classes) => {
   if (!classes || classes.length === 0) return '';
-  const vis = (v) => {
-    if (v === 'private') return '-';
-    if (v === 'protected') return '#';
-    if (v === 'internal') return '~';
-    return '+';
-  };
 
   let script = 'digraph G {\n  node [shape=record];\n';
-  classes.forEach(cls => {
-    const fields = cls.fields.map(f => {
-      const name = typeof f === 'string' ? f : f.name;
-      return `${vis(f.visibility)}${name}`;
-    }).join('\\l');
-    const methods = cls.methods.map(m => {
-      const name = typeof m === 'string' ? m : m.name;
-      return `${vis(m.visibility)}${name}()`;
-    }).join('\\l');
+  classes.forEach((cls) => {
+    const fields = cls.fields.map(toMember).map((f) => {
+      const type = f.type ? ` : ${f.type}` : '';
+      return `${dotRecord(`${vis(f.visibility)}${f.name}${type}`)}\\l`;
+    }).join('');
+    const methods = cls.methods.map(toMember).map((m) => {
+      const type = m.type ? ` : ${m.type}` : '';
+      return `${dotRecord(`${vis(m.visibility)}${m.name}()${type}`)}\\l`;
+    }).join('');
 
     const stereotype = cls.type === 'interface' ? '«interface»\\n' : '';
-    script += `  ${cls.name} [label="{${stereotype}${cls.name}|${fields}\\l|${methods}\\l}"];\n`;
-    if (cls.parents) {
-      cls.parents.forEach(p => { script += `  ${p} -> ${cls.name} [arrowhead=empty];\n`; });
-    }
-    if (cls.implements) {
-      cls.implements.forEach(i => { script += `  ${i} -> ${cls.name} [style=dashed, arrowhead=empty];\n`; });
-    }
-    if (cls.associations) {
-      cls.associations.forEach(({ target, label }) => {
-        const labelPart = label ? ` [label="${label}"]` : '';
-        script += `  ${cls.name} -> ${target}${labelPart};\n`;
-      });
-    }
+    script += `  ${dotId(cls.name)} [label="{${stereotype}${dotRecord(cls.name)}|${fields}|${methods}}"];\n`;
+
+    // 화살표를 거꾸로 그려 부모(소유자)를 위에 두고, 기호는 부모(소유자) 쪽에 붙인다.
+    (cls.parents || []).filter(Boolean).forEach((p) => {
+      script += `  ${dotId(p)} -> ${dotId(cls.name)} [dir=back, arrowtail=empty];\n`;
+    });
+    (cls.implements || []).filter(Boolean).forEach((i) => {
+      script += `  ${dotId(i)} -> ${dotId(cls.name)} [dir=back, arrowtail=empty, style=dashed];\n`;
+    });
+    (cls.associations || []).filter((a) => a.target).forEach(({ target, label, relationType }) => {
+      const attributes = [
+        ...(relationType === 'composition' ? ['dir=back', 'arrowtail=diamond'] : []),
+        ...(label ? [`label="${dotString(label)}"`] : []),
+      ];
+      const suffix = attributes.length ? ` [${attributes.join(', ')}]` : '';
+      script += `  ${dotId(cls.name)} -> ${dotId(target)}${suffix};\n`;
+    });
   });
   script += '}';
   return script;

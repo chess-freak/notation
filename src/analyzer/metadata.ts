@@ -10,9 +10,10 @@ export const extractClassMetadata = (
 ): Map<string, string> => {
   if (!parser || !lang || !sourceCode) return new Map();
 
+  let tree: ReturnType<Parser['parse']> = null;
   try {
     parser.setLanguage(lang);
-    const tree = parser.parse(sourceCode);
+    tree = parser.parse(sourceCode);
     const metadata = new Map<string, string>();
 
     const collect = (node: TreeSitterNodeLike) => {
@@ -38,5 +39,8 @@ export const extractClassMetadata = (
   } catch (err) {
     console.error('Error during extractClassMetadata:', err);
     return new Map();
+  } finally {
+    // WASM 메모리는 가비지 컬렉션 대상이 아니므로 직접 해제한다.
+    tree?.delete();
   }
 };

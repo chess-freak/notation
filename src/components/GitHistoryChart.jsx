@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { GitHistoryAnalyzer } from '../services/GitHistoryAnalyzer';
+import { hasCredentials, isQueryableRepoUrl } from '../services/repoUrl';
 
 const chartWidth = 980;
 const chartHeight = 360;
@@ -11,15 +12,18 @@ const updateHistoryParam = (updates) => {
   if (typeof window === 'undefined') return;
   const url = new URL(window.location.href);
   Object.entries(updates).forEach(([key, value]) => {
-    if (value) url.searchParams.set(key, value);
+    if (value && !(key === 'repo' && hasCredentials(value))) url.searchParams.set(key, value);
     else url.searchParams.delete(key);
   });
   window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
 };
 
+// 계산 방식이 바뀌면 버전을 올려 이전 수치를 버린다.
+const CACHE_VERSION = 'git-history-v3';
+
 const getCacheKey = (filters) => [
-  'git-history-v2',
-  filters.repoUrl || 'local',
+  CACHE_VERSION,
+  filters.repoUrl,
   filters.branch || 'HEAD',
   filters.directory || '/',
   filters.executors.join(','),
@@ -27,8 +31,9 @@ const getCacheKey = (filters) => [
   filters.endCommit || '',
 ].join('|');
 
+// 로컬 폴더는 저장소를 구별할 방법이 없으므로 저장하지 않는다.
 const readCachedResult = (filters) => {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined' || !filters.repoUrl) return null;
   try {
     const raw = window.localStorage.getItem(getCacheKey(filters));
     return raw ? JSON.parse(raw) : null;
@@ -38,9 +43,13 @@ const readCachedResult = (filters) => {
 };
 
 const writeCachedResult = (filters, result) => {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || !result.repoUrl) return;
   try {
-    window.localStorage.setItem(getCacheKey(filters), JSON.stringify(result));
+    Object.keys(window.localStorage)
+      .filter((key) => key.startsWith('git-history-') && !key.startsWith(`${CACHE_VERSION}|`))
+      .forEach((key) => window.localStorage.removeItem(key));
+    // 입력란이 바뀌었을 수 있으므로 결과를 만든 저장소의 URL 로 저장한다.
+    window.localStorage.setItem(getCacheKey({ ...filters, repoUrl: result.repoUrl }), JSON.stringify(result));
   } catch {
     /* storage quota can be exceeded on large histories */
   }
@@ -146,9 +155,12 @@ const GitHistoryChart = () => {
       setLoading(true);
       setLocalFiles(gitFiles);
       setStatus('Git 히스토리 준비 중');
-      syncFilterParams();
-      const nextResult = await GitHistoryAnalyzer.analyzeLocalFiles(gitFiles, filters, setStatus);
-      showResult(filters, nextResult);
+      const localFilters = { ...filters, repoUrl: '' };
+      setFilters(localFilters);
+      setRemoteBranches([]);
+      syncFilterParams(localFilters);
+      const nextResult = await GitHistoryAnalyzer.analyzeLocalFiles(gitFiles, localFilters, setStatus);
+      showResult(localFilters, nextResult);
     } catch (error) {
       alert(`Git 히스토리 분석 실패: ${error.message}`);
       setStatus('');
@@ -237,7 +249,7 @@ const GitHistoryChart = () => {
   }, []);
 
   useEffect(() => {
-    if (!filters.repoUrl) return;
+    if (!isQueryableRepoUrl(filters.repoUrl)) return;
     let active = true;
     GitHistoryAnalyzer.listRemoteBranches(filters.repoUrl)
       .then((branches) => {

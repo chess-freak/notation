@@ -6,6 +6,7 @@ import { useAppUiState } from './hooks/useAppUiState';
 import { useProjectAnalysis } from './hooks/useProjectAnalysis';
 import { useExportActions } from './hooks/useExportActions';
 import { useAnalyzerBootstrap } from './hooks/useAnalyzerBootstrap';
+import { hasCredentials } from './services/repoUrl';
 import AppHeader from './components/AppHeader';
 import AnalysisModal from './components/AnalysisModal';
 import ExportModal from './components/ExportModal';
@@ -155,17 +156,17 @@ const App = () => {
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
   };
 
-  const handleGitUrlChange = (nextUrl) => {
-    setGitUrl(nextUrl);
+  // 입력 중인 값은 토큰 일부일 수 있으므로, 분석을 시작할 때만 주소창에 남긴다.
+  const syncGitUrlParam = (nextUrl) => {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
-    if (nextUrl) url.searchParams.set('gitUrl', nextUrl);
+    if (nextUrl && !hasCredentials(nextUrl)) url.searchParams.set('gitUrl', nextUrl);
     else url.searchParams.delete('gitUrl');
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
   };
 
   const handleRemoteGitAnalysisWithUrl = (url) => {
-    handleGitUrlChange(url);
+    syncGitUrlParam(url);
     return handleRemoteGitAnalysis(url);
   };
 
@@ -191,7 +192,7 @@ const App = () => {
           isProcessing={isProcessing}
           processingStatus={processingStatus}
           gitUrl={gitUrl}
-          setGitUrl={handleGitUrlChange}
+          setGitUrl={setGitUrl}
           extension={extension}
           setExtension={setExtension}
           code={code}

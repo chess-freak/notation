@@ -2,56 +2,8 @@ import type { Language, Parser } from 'web-tree-sitter';
 import type { LanguageConfig } from '../_future/configs';
 import type { ClassInfo, TreeSitterNodeLike } from './types';
 import { extractClassMetadata } from './metadata';
-
-const extractVisibility = (node: TreeSitterNodeLike, ext: string, name: string): string => {
-  if (ext === 'py') {
-    if (name.startsWith('__')) return 'private';
-    if (name.startsWith('_')) return 'protected';
-    return 'public';
-  }
-
-  if (['js', 'ts', 'tsx'].includes(ext) && name.startsWith('#')) return 'private';
-
-  for (let i = 0; i < node.childCount; i++) {
-    const child = node.child(i);
-    const text = child.text.toLowerCase();
-
-    if (['public', 'private', 'protected', 'internal', 'package'].includes(text)) {
-      return text === 'package' ? 'internal' : text;
-    }
-
-    if (child.type.includes('modifier') || child.type === 'visibility') {
-      const subText = child.text.toLowerCase();
-      if (['public', 'private', 'protected', 'internal', 'package'].includes(subText)) {
-        return subText === 'package' ? 'internal' : subText;
-      }
-    }
-
-    if (['identifier', 'property_identifier', 'type', 'block', 'parameters', 'body'].includes(child.type)) break;
-  }
-
-  return (ext === 'cs' || ext === 'java') ? 'private' : 'public';
-};
-
-const getTypeIdentifiers = (node: TreeSitterNodeLike): string[] => {
-  const results: string[] = [];
-  const typeNodeTypes = ['qualified_name', 'type_identifier', 'identifier', 'generic_name', 'predefined_type', 'scoped_type_identifier', 'attribute', 'template_type'];
-
-  const findTypes = (n: TreeSitterNodeLike) => {
-    if (typeNodeTypes.includes(n.type)) {
-      const fullText = n.text.trim();
-      const className = fullText.split('.').pop()!.split('<')[0].split('[')[0].replace(/[;{}]/g, '').trim();
-      if (className && !['extends', 'implements', 'interface', 'class'].includes(className.toLowerCase())) {
-        results.push(className);
-      }
-      return;
-    }
-    for (let i = 0; i < n.childCount; i++) findTypes(n.child(i));
-  };
-
-  findTypes(node);
-  return results;
-};
+import { getBaseName } from './typeNames';
+import { collectMembers } from './members';
 
 const addAssociation = (
   classInfo: ClassInfo,
@@ -67,25 +19,6 @@ const addAssociation = (
   }
 };
 
-const findFirstNodeOfTypes = (node: TreeSitterNodeLike, types: string[]): TreeSitterNodeLike | null => {
-  if (!types || types.length === 0) return null;
-  if (types.includes(node.type)) return node;
-  for (let i = 0; i < node.childCount; i++) {
-    const found = findFirstNodeOfTypes(node.child(i), types);
-    if (found) return found;
-  }
-  return null;
-};
-
-const getParameterInfo = (param: TreeSitterNodeLike) => {
-  const nameNode = param.childForFieldName('name') || param.childForFieldName('identifier');
-  const typeNode = param.childForFieldName('type') || param.childForFieldName('value');
-  return {
-    label: nameNode?.text?.trim().replace(/[;]/g, '') ?? '',
-    targetClass: typeNode?.text?.split('.').pop()?.replace(/[<>\[\];{}]/g, '').trim() ?? '',
-  };
-};
-
 const getAssignmentFieldInfo = (node: TreeSitterNodeLike) => {
   if (node.type !== 'assignment_expression') return null;
   const leftNode = node.childForFieldName('left');
@@ -95,12 +28,8 @@ const getAssignmentFieldInfo = (node: TreeSitterNodeLike) => {
 
   const fieldName = leftText.replace(/^this\./, '').replace(/[;]/g, '').trim();
   const rightText = rightNode?.text?.trim() ?? '';
-  const constructorNode = rightNode?.childForFieldName('constructor') || rightNode?.childForFieldName('type');
-  const targetClass = (constructorNode?.text || rightText)
-    .split('.')
-    .pop()
-    ?.replace(/[<>\[\];{}()]/g, '')
-    .trim() ?? '';
+  const constructorNode = rightNode?.childForFieldName('constructor');
+  const targetClass = constructorNode ? getBaseName(constructorNode) : '';
 
   return {
     fieldName,
@@ -131,6 +60,13 @@ const walkForAssignmentFields = (
   visit(node);
 };
 
+/** 상속·구현 절에 나열된 타입의 이름을 읽는다. */
+const getClauseNames = (clause: TreeSitterNodeLike): string[] =>
+  clause.namedChildren
+    .filter((c) => !['type_arguments', 'access_specifier', 'keyword_argument', 'comment'].includes(c.type))
+    .flatMap((c) => (c.type === 'type_list' ? getClauseNames(c) : [getBaseName(c)]))
+    .filter(Boolean);
+
 export const analyzeSourceCode = (
   parser: Parser | null,
   lang: Language | undefined,
@@ -141,9 +77,10 @@ export const analyzeSourceCode = (
 ): ClassInfo[] => {
   if (!parser || !lang || !sourceCode) return [];
 
+  let tree: ReturnType<Parser['parse']> = null;
   try {
     parser.setLanguage(lang);
-    const tree = parser.parse(sourceCode);
+    tree = parser.parse(sourceCode);
     const classes: ClassInfo[] = [];
     const effectiveMetadata = projectClassMetadata.size > 0 ? projectClassMetadata : extractClassMetadata(parser, lang, config, sourceCode);
 
@@ -165,6 +102,8 @@ export const analyzeSourceCode = (
           }
         }
 
+        if (!body && node.type.endsWith('_specifier')) return;
+
         const classInfo: ClassInfo = {
           name: nameNode.text.split('.').pop()!.replace(/[<>[\];{}]/g, '').trim(),
           type: node.type.includes('interface') ? 'interface' : 'class',
@@ -176,10 +115,14 @@ export const analyzeSourceCode = (
           children: []
         };
 
-        for (let i = 0; i < node.childCount; i++) {
-          const child = node.child(i);
+        // TypeScript 는 extends / implements 절이 class_heritage 안에 한 번 더 감싸여 있다.
+        const clauses = node.namedChildren.flatMap((child) =>
+          child.type === 'class_heritage' && !config.extendsNodes?.includes(child.type) ? child.namedChildren : [child]
+        );
+
+        for (const child of clauses) {
           if (config.extendsNodes?.includes(child.type)) {
-            getTypeIdentifiers(child).forEach((id, index) => {
+            getClauseNames(child).forEach((id, index) => {
               const metaType = effectiveMetadata.get(id);
               if (metaType === 'interface') {
                 if (!classInfo.implements.includes(id)) classInfo.implements.push(id);
@@ -200,59 +143,25 @@ export const analyzeSourceCode = (
               }
             });
           } else if (config.implementsNodes?.includes(child.type)) {
-            classInfo.implements = Array.from(new Set([...classInfo.implements, ...getTypeIdentifiers(child)]));
+            classInfo.implements = Array.from(new Set([...classInfo.implements, ...getClauseNames(child)]));
           }
         }
 
         if (body) {
-          for (let i = 0; i < body.childCount; i++) {
-            const child = body.child(i);
+          const members = collectMembers(node, body, ext, config.methodNodes, config.fieldNodes);
+          classInfo.methods = members.methods;
 
-            if (config.methodNodes.includes(child.type)) {
-              const methodNameNode = child.childForFieldName('identifier') || child.childForFieldName('name');
-              const returnTypeNode = child.childForFieldName('type') || child.childForFieldName('return_type');
-              if (methodNameNode) {
-                classInfo.methods.push({
-                  name: methodNameNode.text.trim().replace(/[;()]/g, ''),
-                  type: returnTypeNode ? returnTypeNode.text.trim() : '',
-                  visibility: extractVisibility(child, ext, methodNameNode.text)
-                });
-
-                const paramContainer = findFirstNodeOfTypes(child, config.parameterNodes ?? []);
-                if (paramContainer) {
-                  for (let p = 0; p < paramContainer.childCount; p++) {
-                    const param = paramContainer.child(p);
-                    const { targetClass, label } = getParameterInfo(param);
-                    addAssociation(classInfo, effectiveMetadata, targetClass, label, 'association');
-                  }
-                }
-
-                if (ext === 'js' || ext === 'jsx' || ext === 'ts' || ext === 'tsx') {
-                  walkForAssignmentFields(child, classInfo, effectiveMetadata);
-                }
-              }
-              continue;
-            }
-
-            if (config.fieldNodes.includes(child.type)) {
-              let fieldNameNode = child.childForFieldName('identifier') || child.childForFieldName('name');
-              const typeNode = child.childForFieldName('type');
-              if (!fieldNameNode && child.type === 'field_declaration') {
-                const declarator = child.children.find((c) => c.type === 'variable_declarator');
-                if (declarator) fieldNameNode = declarator.childForFieldName('identifier') || declarator.childForFieldName('name');
-              }
-              if (fieldNameNode) {
-                const fieldName = fieldNameNode.text.trim().replace(/[;]/g, '');
-                classInfo.fields.push({
-                  name: fieldName,
-                  type: typeNode ? typeNode.text.trim() : '',
-                  visibility: extractVisibility(child, ext, fieldNameNode.text)
-                });
-
-                const fieldType = typeNode?.text?.split('.').pop()?.replace(/[<>\[\];{}]/g, '').trim() ?? '';
-                addAssociation(classInfo, effectiveMetadata, fieldType, fieldName, 'composition');
-              }
-            }
+          for (const { targets, ...field } of members.fields) {
+            classInfo.fields.push(field);
+            targets.forEach((target) => addAssociation(classInfo, effectiveMetadata, target, field.name, 'composition'));
+          }
+          for (const { label, targets } of members.parameters) {
+            targets.forEach((target) => addAssociation(classInfo, effectiveMetadata, target, label, 'association'));
+          }
+          if (['js', 'jsx', 'ts', 'tsx'].includes(ext)) {
+            body.namedChildren
+              .filter((child) => config.methodNodes.includes(child.type))
+              .forEach((child) => walkForAssignmentFields(child, classInfo, effectiveMetadata));
           }
         }
 
@@ -268,5 +177,8 @@ export const analyzeSourceCode = (
   } catch (err) {
     console.error(`Analysis aborted for a file with extension .${ext}:`, err);
     return [];
+  } finally {
+    // WASM 메모리는 가비지 컬렉션 대상이 아니므로 직접 해제한다.
+    tree?.delete();
   }
 };
