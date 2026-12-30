@@ -32,5 +32,3 @@ jobs:
       - uses: ./
         with:
           exclude: test/fixtures/**
-          # 이 PR 에서 다이어그램까지 확인하려고 기본값 30 보다 높게 둔다.
-          max-classes: 50
